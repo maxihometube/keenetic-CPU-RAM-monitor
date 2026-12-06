@@ -11,6 +11,7 @@ http://192.168.1.1:18474
 (или <ip вашего роутера>:18474)
 
 Управление сервисом:
+
 Bash
 - /opt/etc/init.d/S99entware-top-web start # Запуск
 - /opt/etc/init.d/S99entware-top-web stop # Остановка
