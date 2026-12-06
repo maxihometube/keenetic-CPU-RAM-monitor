@@ -6,6 +6,19 @@
 
 Лёгкий веб-монитор CPU, ОЗУ и процессов для роутеров **Keenetic** с **Entware**. Работает на чистом `sh` + `awk` + `lighttpd` без Python и сторонних зависимостей.
 
+Находится по адресу:
+http://192.168.1.1:18474
+(или <ip вашего роутера>:18474)
+
+Управление сервисом:
+Bash
+/opt/etc/init.d/S99entware-top-web start # Запуск
+/opt/etc/init.d/S99entware-top-web stop # Остановка
+/opt/etc/init.d/S99entware-top-web restart # Перезапуск
+
+Смена порта:
+По умолчанию используется порт 18474. Чтобы изменить его, отредактируйте server.port в файле /opt/etc/lighttpd/entware-top.conf и перезапустите сервис.
+
 ## Возможности
 
 - **Все процессы роутера** с разделением на **Entware** и **KeeneticOS**.
