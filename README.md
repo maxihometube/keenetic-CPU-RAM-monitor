@@ -12,12 +12,13 @@ http://192.168.1.1:18474
 
 Управление сервисом:
 Bash
-/opt/etc/init.d/S99entware-top-web start # Запуск
-/opt/etc/init.d/S99entware-top-web stop # Остановка
-/opt/etc/init.d/S99entware-top-web restart # Перезапуск
+- /opt/etc/init.d/S99entware-top-web start # Запуск
+- /opt/etc/init.d/S99entware-top-web stop # Остановка
+- /opt/etc/init.d/S99entware-top-web restart # Перезапуск
 
 Смена порта:
-По умолчанию используется порт 18474. Чтобы изменить его, отредактируйте server.port в файле /opt/etc/lighttpd/entware-top.conf и перезапустите сервис.
+По умолчанию используется порт 18474. 
+Чтобы изменить его, отредактируйте server.port в файле /opt/etc/lighttpd/entware-top.conf и перезапустите сервис.
 
 ## Возможности
 
