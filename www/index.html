@@ -47,8 +47,9 @@
   tbody tr:hover { background: #26354d; }
   tr:last-child td { border-bottom: none; }
   .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .proc-name { font-weight: 600; color: #f1f5f9; }
+  .proc-name { font-weight: 600; color: #f1f5f9; overflow-wrap: anywhere; }
   .proc-hint { display: inline-block; margin-left: 6px; font-size: 11px; color: #64748b; font-weight: 400; }
+  .proc-pkg-mob { display: none; }
   .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-family: monospace; font-size: 12px; }
   .badge-ent { background: rgba(167, 139, 250, 0.15); color: #c4b5fd; }
   .badge-sys { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
@@ -78,10 +79,14 @@
     .tabs { width: 100%; }
     .tab { flex: 1; text-align: center; padding: 9px 6px; }
     .search { width: 100%; padding: 9px 12px; font-size: 14px; }
-    table { min-width: 0; }
-    th, td { padding: 9px 8px; font-size: 13px; }
-    .col-procs, .col-mpct, .bar-bg, .proc-hint { display: none; }
-    .badge { font-size: 11px; padding: 2px 6px; }
+    .table-wrap { overflow-x: hidden; }
+    table { min-width: 0; width: 100%; table-layout: fixed; }
+    th, td { padding: 8px 6px; font-size: 12.5px; }
+    .col-pkg, .col-procs, .col-mpct, .bar-bg, .proc-hint { display: none; }
+    th[data-col="cpu"], td.col-cpu { width: 64px; }
+    th[data-col="mem_mb"], td.col-mem { width: 78px; }
+    .proc-pkg-mob { display: block; margin-top: 3px; }
+    .badge { font-size: 10.5px; padding: 1px 6px; }
   }
 </style>
 </head>
@@ -140,7 +145,7 @@
       <thead>
         <tr>
           <th data-col="name" onclick="setSort('name')">Процесс<span class="arrow"></span></th>
-          <th data-col="pkg" onclick="setSort('pkg')">Пакет<span class="arrow"></span></th>
+          <th class="col-pkg" data-col="pkg" onclick="setSort('pkg')">Пакет<span class="arrow"></span></th>
           <th class="num col-procs" data-col="procs" onclick="setSort('procs')">Проц.<span class="arrow"></span></th>
           <th class="num" data-col="cpu" onclick="setSort('cpu')">CPU (%)<span class="arrow"></span></th>
           <th class="num" data-col="mem_mb" onclick="setSort('mem_mb')"><span id="th-mem">~PSS</span> (МБ)<span class="arrow"></span></th>
@@ -395,11 +400,14 @@ function render(d) {
 
   document.getElementById('rows').innerHTML = currentList.map((a, idx) => `
     <tr onclick="openModal(${idx})">
-      <td><span class="proc-name">${a.name}</span><span class="proc-hint">ⓘ</span></td>
-      <td><span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${a.pkg}</span></td>
+      <td>
+        <span class="proc-name">${a.name}</span><span class="proc-hint">ⓘ</span>
+        <div class="proc-pkg-mob"><span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${a.pkg}</span></div>
+      </td>
+      <td class="col-pkg"><span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${a.pkg}</span></td>
       <td class="num col-procs">${a.procs}</td>
-      <td class="num">${a.cpu.toFixed(1)}%<span class="bar-bg"><span class="bar-fill" style="width:${Math.min(100, a.cpu)}%"></span></span></td>
-      <td class="num">${a.mem_mb.toFixed(2)}</td>
+      <td class="num col-cpu">${a.cpu.toFixed(1)}%<span class="bar-bg"><span class="bar-fill" style="width:${Math.min(100, a.cpu)}%"></span></span></td>
+      <td class="num col-mem">${a.mem_mb.toFixed(2)}</td>
       <td class="num col-mpct">${a.mem_pct.toFixed(1)}%<span class="bar-bg"><span class="bar-fill bar-mem" style="width:${Math.min(100, a.mem_pct)}%"></span></span></td>
     </tr>
   `).join('');
