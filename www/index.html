@@ -12,8 +12,10 @@
   header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
   h1 { font-size: 20px; margin: 0; color: #f8fafc; display: flex; align-items: center; gap: 8px; }
   .ver { font-size: 11px; font-weight: 600; background: #1e293b; color: #38bdf8; border: 1px solid #334155; padding: 2px 7px; border-radius: 6px; }
-  .hdr-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .hdr-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .meta { font-size: 13px; color: #94a3b8; }
+  .ctrl { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 6px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; outline: none; }
+  .ctrl:hover { border-color: #38bdf8; }
   .btn-upd { background: #1e293b; color: #38bdf8; border: 1px solid #334155; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; transition: background .15s; }
   .btn-upd:hover { background: #26354d; border-color: #38bdf8; }
   .btn-upd:disabled { opacity: 0.6; cursor: wait; }
@@ -54,7 +56,6 @@
   .bar-fill { height: 100%; border-radius: 3px; background: #38bdf8; }
   .bar-mem { background: #34d399; }
 
-  /* Всплывающее окно описания процесса */
   .modal-bg { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
   .modal-bg.open { display: flex; }
   .modal { background: #1e293b; border: 1px solid #334155; border-radius: 12px; max-width: 440px; width: 100%; padding: 18px; box-shadow: 0 20px 40px rgba(0,0,0,0.45); }
@@ -66,7 +67,6 @@
   .modal-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: #0f172a; border-radius: 8px; padding: 10px; font-size: 12px; }
   .modal-stats b { display: block; font-size: 14px; color: #38bdf8; margin-top: 2px; }
 
-  /* Адаптация под смартфон */
   @media (max-width: 640px) {
     body { padding: 12px 10px; }
     h1 { font-size: 18px; }
@@ -91,7 +91,13 @@
     <h1>Keenetic Monitor <span class="ver">v0.0.3</span></h1>
     <div class="hdr-right">
       <div class="meta" id="status">Загрузка...</div>
-      <button class="btn-upd" id="btn-upd" onclick="doUpdate()">↻ Обновить</button>
+      <select class="ctrl" id="interval-sel" onchange="setIntervalMs(this.value)" title="Интервал опроса">
+        <option value="3000">3 сек</option>
+        <option value="5000">5 сек</option>
+        <option value="10000">10 сек</option>
+        <option value="0">Пауза</option>
+      </select>
+      <button class="btn-upd" id="btn-upd" onclick="checkAndUpdate()">↻ Обновить</button>
     </div>
   </header>
 
@@ -99,13 +105,13 @@
     <div class="card">
       <div class="label">CPU (Занято / Свободно)</div>
       <div class="val" id="tot-cpu">—</div>
-      <div class="sub" id="sub-cpu">Свободно: — • Entware: —</div>
+      <div class="sub" id="sub-cpu">Entware: —</div>
       <div class="card-bar"><span id="bar-cpu" style="width:0%"></span></div>
     </div>
     <div class="card">
       <div class="label">ОЗУ (Занято / Свободно)</div>
       <div class="val ok" id="mem-used">—</div>
-      <div class="sub" id="mem-sub">Свободно: — • Всего: —</div>
+      <div class="sub" id="mem-sub">Всего: — • Entware: —</div>
       <div class="card-bar"><span class="mem" id="bar-mem" style="width:0%"></span></div>
     </div>
     <div class="card">
@@ -137,7 +143,7 @@
           <th data-col="pkg" onclick="setSort('pkg')">Пакет<span class="arrow"></span></th>
           <th class="num col-procs" data-col="procs" onclick="setSort('procs')">Проц.<span class="arrow"></span></th>
           <th class="num" data-col="cpu" onclick="setSort('cpu')">CPU (%)<span class="arrow"></span></th>
-          <th class="num" data-col="mem_mb" onclick="setSort('mem_mb')"><span id="th-mem">PSS</span> (МБ)<span class="arrow"></span></th>
+          <th class="num" data-col="mem_mb" onclick="setSort('mem_mb')"><span id="th-mem">~PSS</span> (МБ)<span class="arrow"></span></th>
           <th class="num col-mpct" data-col="mem_pct" onclick="setSort('mem_pct')">ОЗУ (%)<span class="arrow"></span></th>
         </tr>
       </thead>
@@ -159,7 +165,7 @@
     <div class="modal-stats">
       <div>Процессов<b id="m-procs"></b></div>
       <div>CPU<b id="m-cpu"></b></div>
-      <div>Память (<span id="m-metric">PSS</span>)<b id="m-mem"></b></div>
+      <div>Память (<span id="m-metric">~PSS</span>)<b id="m-mem"></b></div>
     </div>
   </div>
 </div>
@@ -171,6 +177,7 @@ const PROC_INFO = {
   lighttpd: "Лёгкий веб-сервер. В KeeneticOS обслуживает WebDAV/Captive Portal; в Entware — этот монитор или веб-сервисы.",
   transmissiond: "Торрент-клиент Transmission. Скачивает и раздаёт торренты на подключённый USB-накопитель.",
   https_dns_proxy: "Системный прокси DNS-over-HTTPS (DoH) для шифрования DNS-запросов.",
+  stubby: "Системный прокси DNS-over-TLS (DoT) для шифрования DNS-запросов.",
   ndnproxy: "Системный DNS-прокси KeeneticOS, кеширует и перенаправляет DNS-запросы клиентов сети.",
   dhcpd: "DHCP-сервер — автоматически раздаёт IP-адреса устройствам в локальной сети.",
   dropbear: "Лёгкий SSH-сервер Entware для удалённого подключения к консоли роутера.",
@@ -216,6 +223,7 @@ function getProcDescription(a) {
 
 const VALID_COLS = ['name', 'pkg', 'procs', 'cpu', 'mem_mb', 'mem_pct'];
 const VALID_SRCS = ['all', 'entware', 'system'];
+const VALID_INTS = [0, 3000, 5000, 10000];
 
 let sortKey = localStorage.getItem('etop_sort_key');
 if (!VALID_COLS.includes(sortKey)) sortKey = 'mem_mb';
@@ -225,6 +233,9 @@ if (sortDir !== 1 && sortDir !== -1) sortDir = -1;
 
 let filterSrc = localStorage.getItem('etop_filter');
 if (!VALID_SRCS.includes(filterSrc)) filterSrc = 'all';
+
+let pollMs = parseInt(localStorage.getItem('etop_interval'), 10);
+if (!VALID_INTS.includes(pollMs)) pollMs = 5000;
 
 let lastData = null;
 let currentList = [];
@@ -239,6 +250,19 @@ function updateUIState() {
     th.classList.toggle('sorted', isSorted);
     th.querySelector('.arrow').textContent = isSorted ? (sortDir === -1 ? '▼' : '▲') : '';
   });
+  document.getElementById('interval-sel').value = String(pollMs);
+}
+
+function setIntervalMs(val) {
+  pollMs = parseInt(val, 10);
+  if (!VALID_INTS.includes(pollMs)) pollMs = 5000;
+  localStorage.setItem('etop_interval', String(pollMs));
+  clearTimeout(timer);
+  if (pollMs === 0) {
+    document.getElementById('status').textContent = 'На паузе';
+  } else if (!document.hidden) {
+    poll();
+  }
 }
 
 function setFilter(src) {
@@ -274,7 +298,7 @@ function openModal(idx) {
   document.getElementById('m-desc').textContent = getProcDescription(a);
   document.getElementById('m-procs').textContent = a.procs;
   document.getElementById('m-cpu').textContent = a.cpu.toFixed(1) + '%';
-  document.getElementById('m-metric').textContent = (lastData && lastData.mem_metric) || 'PSS';
+  document.getElementById('m-metric').textContent = (lastData && lastData.mem_metric) || '~PSS';
   document.getElementById('m-mem').textContent = a.mem_mb.toFixed(2) + ' МБ (' + a.mem_pct.toFixed(1) + '%)';
   document.getElementById('modal-bg').classList.add('open');
 }
@@ -285,17 +309,39 @@ function closeModal() {
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
-async function doUpdate() {
-  if (!confirm('Скачать и установить последнюю версию монитора с GitHub?')) return;
+async function checkAndUpdate() {
   const btn = document.getElementById('btn-upd');
   btn.disabled = true;
-  btn.textContent = 'Обновление...';
+  btn.textContent = 'Проверка...';
   try {
-    const r = await fetch('/cgi-bin/update', { method: 'POST' });
-    const res = await r.json();
+    const r = await fetch('/cgi-bin/update');
+    const info = await r.json();
+    if (!info.ok) {
+      alert('Ошибка проверки: ' + (info.error || 'неизвестная ошибка'));
+      btn.disabled = false;
+      btn.textContent = '↻ Обновить';
+      return;
+    }
+
+    let msg;
+    if (info.update_available) {
+      msg = `Доступна новая версия v${info.remote_ver} (у вас установлена v${info.local_ver}).\n\nОбновить монитор сейчас?`;
+    } else {
+      msg = `У вас установлена актуальная версия v${info.local_ver}. Новых версий на GitHub нет.\n\nПереустановить файлы с GitHub принудительно?`;
+    }
+
+    if (!confirm(msg)) {
+      btn.disabled = false;
+      btn.textContent = '↻ Обновить';
+      return;
+    }
+
+    btn.textContent = 'Обновление...';
+    const r2 = await fetch('/cgi-bin/update', { method: 'POST' });
+    const res = await r2.json();
     if (res.ok) {
       btn.textContent = 'Готово!';
-      setTimeout(() => location.reload(), 600);
+      setTimeout(() => location.reload(), 500);
     } else {
       alert('Ошибка обновления: ' + (res.error || 'неизвестная ошибка'));
       btn.disabled = false;
@@ -310,7 +356,7 @@ async function doUpdate() {
 
 function render(d) {
   lastData = d;
-  const metric = d.mem_metric || 'PSS';
+  const metric = d.mem_metric || '~PSS';
   document.getElementById('th-mem').textContent = metric;
 
   const cpuUsed = d.cpu_used_pct != null ? d.cpu_used_pct : d.total.cpu;
@@ -357,7 +403,9 @@ function render(d) {
       <td class="num col-mpct">${a.mem_pct.toFixed(1)}%<span class="bar-bg"><span class="bar-fill bar-mem" style="width:${Math.min(100, a.mem_pct)}%"></span></span></td>
     </tr>
   `).join('');
-  document.getElementById('status').textContent = 'Обновлено: ' + new Date().toLocaleTimeString();
+  if (pollMs > 0) {
+    document.getElementById('status').textContent = 'Обновлено: ' + new Date().toLocaleTimeString();
+  }
 }
 
 async function poll() {
@@ -368,16 +416,20 @@ async function poll() {
   } catch (e) {
     document.getElementById('status').textContent = 'Ошибка соединения...';
   }
-  if (!document.hidden) timer = setTimeout(poll, 3000);
+  if (!document.hidden && pollMs > 0) timer = setTimeout(poll, pollMs);
 }
 
 document.addEventListener('visibilitychange', () => {
   clearTimeout(timer);
-  if (!document.hidden) poll();
+  if (!document.hidden && pollMs > 0) poll();
 });
 
 updateUIState();
-poll();
+if (pollMs > 0) poll();
+else {
+  poll();
+  document.getElementById('status').textContent = 'На паузе';
+}
 </script>
 </body>
 </html>

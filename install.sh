@@ -12,7 +12,7 @@ INIT_FILE="/opt/etc/init.d/S99entware-top-web"
 if [ "$1" = "uninstall" ]; then
     echo "Удаление Keenetic CPU/RAM Monitor..."
     [ -x "$INIT_FILE" ] && "$INIT_FILE" stop || true
-    rm -rf "$WWW_DIR" "$CONF_FILE" "$INIT_FILE" /tmp/entware_pkg_map
+    rm -rf "$WWW_DIR" "$CONF_FILE" "$INIT_FILE" /tmp/entware_pkg_map /tmp/.etop_prev
     echo "Готово."
     exit 0
 fi
@@ -38,6 +38,7 @@ else
 fi
 
 chmod +x "${WWW_DIR}/cgi-bin/stats" "${WWW_DIR}/cgi-bin/update" "$INIT_FILE"
+rm -f /tmp/.etop_prev
 
 echo "==> Запуск сервиса..."
 "$INIT_FILE" restart

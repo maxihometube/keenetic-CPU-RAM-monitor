@@ -4,21 +4,53 @@ export PATH=/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin
 printf "Content-Type: application/json; charset=utf-8\r\n"
 printf "Cache-Control: no-cache\r\n\r\n"
 
-if [ "$REQUEST_METHOD" != "POST" ]; then
-    printf '{"ok":false,"error":"Только POST-запрос"}\n'
-    exit 0
-fi
-
 REPO="maxihometube/keenetic-CPU-RAM-monitor"
-BASE_URL="https://raw.githubusercontent.com/${REPO}/main" WWW_DIR="/opt/share/www/entware-top" INIT_FILE="/opt/etc/init.d/S99entware-top-web" TMP="/tmp/.etop_upd_$$"
+BASE_URL="https://raw.githubusercontent.com/${REPO}/main"
+WWW_DIR="/opt/share/www/entware-top"
+INIT_FILE="/opt/etc/init.d/S99entware-top-web"
+TMP="/tmp/.etop_upd_$$"
 
 trap 'rm -rf "$TMP"' EXIT
-mkdir -p "$TMP"
 
 if ! command -v curl >/dev/null 2>&1; then
     printf '{"ok":false,"error":"Не установлен curl (opkg install curl)"}\n'
     exit 0
 fi
+
+get_ver() {
+    awk 'match($0, /v[0-9]+\.[0-9]+\.[0-9]+/) { print substr($0, RSTART + 1, RLENGTH - 1); exit }' "$1" 2>/dev/null
+}
+
+# GET — только проверка наличия новой версии на GitHub
+if [ "$REQUEST_METHOD" = "GET" ]; then
+    LOCAL_VER=$(get_ver "${WWW_DIR}/index.html")
+    [ -z "$LOCAL_VER" ] && LOCAL_VER="0.0.0"
+
+    mkdir -p "$TMP"
+    if ! curl -fsSL --max-time 10 "${BASE_URL}/www/index.html" -o "${TMP}/index.html"; then
+        printf '{"ok":false,"error":"Не удалось проверить обновления на GitHub"}\n'
+        exit 0
+    fi
+
+    REMOTE_VER=$(get_ver "${TMP}/index.html")
+    [ -z "$REMOTE_VER" ] && REMOTE_VER="$LOCAL_VER"
+
+    HAS_UPD="false"
+    if [ "$REMOTE_VER" != "$LOCAL_VER" ]; then
+        HAS_UPD="true"
+    fi
+
+    printf '{"ok":true,"update_available":%s,"local_ver":"%s","remote_ver":"%s"}\n' "$HAS_UPD" "$LOCAL_VER" "$REMOTE_VER"
+    exit 0
+fi
+
+# POST — скачивание и установка обновления
+if [ "$REQUEST_METHOD" != "POST" ]; then
+    printf '{"ok":false,"error":"Поддерживаются только GET и POST"}\n'
+    exit 0
+fi
+
+mkdir -p "$TMP"
 
 if ! curl -fsSL --max-time 15 "${BASE_URL}/www/index.html" -o "${TMP}/index.html" || \
    ! curl -fsSL --max-time 15 "${BASE_URL}/www/cgi-bin/stats" -o "${TMP}/stats" || \
@@ -28,15 +60,17 @@ if ! curl -fsSL --max-time 15 "${BASE_URL}/www/index.html" -o "${TMP}/index.html
     exit 0
 fi
 
-if [ ! -s "${TMP}/index.html" ] \vert{}\vert{} [ ! -s "${TMP}/stats" ]; then
+if [ ! -s "${TMP}/index.html" ] || [ ! -s "${TMP}/stats" ]; then
     printf '{"ok":false,"error":"Получены пустые файлы"}\n'
     exit 0
 fi
 
-mv "${TMP}/index.html" "${WWW_DIR}/index.html"
-mv "${TMP}/stats" "${WWW_DIR}/cgi-bin/stats"
-mv "${TMP}/update" "${WWW_DIR}/cgi-bin/update"
-mv "${TMP}/init" "${INIT_FILE}"
+mv -f "${TMP}/index.html" "${WWW_DIR}/index.html"
+mv -f "${TMP}/stats" "${WWW_DIR}/cgi-bin/stats"
+mv -f "${TMP}/update" "${WWW_DIR}/cgi-bin/update"
+mv -f "${TMP}/init" "${INIT_FILE}"
 chmod +x "${WWW_DIR}/cgi-bin/stats" "${WWW_DIR}/cgi-bin/update" "${INIT_FILE}"
+rm -f /tmp/.etop_prev
 
-printf '{"ok":true,"message":"Обновлено с GitHub"}\n'
+NEW_VER=$(get_ver "${WWW_DIR}/index.html")
+printf '{"ok":true,"version":"%s","message":"Обновлено с GitHub"}\n' "${NEW_VER:-0.0.3}"
