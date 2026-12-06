@@ -5,11 +5,12 @@ printf "Content-Type: application/json; charset=utf-8\r\n"
 printf "Cache-Control: no-cache\r\n\r\n"
 
 INTERVAL=1
-TMP1="/tmp/.etop_1_$$" TMP_EXE="/tmp/.etop_exe_$$"
+TMP1="/tmp/.etop_1_$$"
+TMP_EXE="/tmp/.etop_exe_$$"
 PKG_MAP="/tmp/entware_pkg_map"
 trap 'rm -f "$TMP1" "$TMP_EXE"' EXIT
 
-if [ ! -f "$PKG_MAP" ] \vert{}\vert{} [ /opt/lib/opkg/status -nt "$PKG_MAP" ]; then
+if [ ! -f "$PKG_MAP" ] || [ -n "$(find /opt/lib/opkg/status -newer "$PKG_MAP" 2>/dev/null)" ]; then
     awk '{
         pkg = FILENAME
         sub(/^.*\//, "", pkg)
@@ -18,11 +19,10 @@ if [ ! -f "$PKG_MAP" ] \vert{}\vert{} [ /opt/lib/opkg/status -nt "$PKG_MAP" ]; t
     }' /opt/lib/opkg/info/*.list > "$PKG_MAP" 2>/dev/null
 fi
 
-# Снимок 1: CPU (total + idle) и тики процессов
 printf '%s\n' /proc/[0-9]* | awk -v self="$$" '
 BEGIN {
     if ((getline line < "/proc/stat") > 0) {
-        n = split(line, c, /[[:space:]]+/)
+        n = split(line, c)
         tot = 0
         for (i = 2; i <= n; i++) tot += c[i]
         idle = c[5] + c[6]
@@ -46,7 +46,6 @@ sleep "$INTERVAL"
 
 ls -l /proc/[0-9]*/exe 2>/dev/null > "$TMP_EXE"
 
-# Снимок 2: PSS, CPU, ОЗУ, Swap, аптайм -> JSON
 printf '%s\n' /proc/[0-9]* | awk -v self="$$" -v pkgf="$PKG_MAP" -v t1f="$TMP1" -v exef="$TMP_EXE" '
 BEGIN {
     while ((getline line < pkgf) > 0) {
@@ -75,7 +74,7 @@ BEGIN {
     close(exef)
 
     if ((getline line < "/proc/stat") > 0) {
-        n = split(line, c, /[[:space:]]+/)
+        n = split(line, c)
         cpu2 = 0
         for (i = 2; i <= n; i++) cpu2 += c[i]
         idle2 = c[5] + c[6]
@@ -88,7 +87,7 @@ BEGIN {
     sys_cpu_free = 100.0 - sys_cpu_used
 
     while ((getline line < "/proc/meminfo") > 0) {
-        split(line, m, /[[:space:]]+/)
+        split(line, m)
         if (m[1] == "MemTotal:")     mtot = m[2] + 0
         if (m[1] == "MemAvailable:") { mavail = m[2] + 0; has_ma = 1 }
         if (m[1] == "MemFree:")      mfree = m[2] + 0
@@ -103,7 +102,7 @@ BEGIN {
     sused = (stot > sfree) ? (stot - sfree) : 0
 
     if ((getline line < "/proc/uptime") > 0) {
-        split(line, u, /[[:space:]]+/)
+        split(line, u)
         upsec = int(u[1])
     }
     close("/proc/uptime")
@@ -118,19 +117,19 @@ BEGIN {
     if ((getline s < fstat) <= 0) { close(fstat); next }
     close(fstat)
 
-    sub(/^[^(]*\(/, "", s) orig_name = s; sub(/\)[^)]*$/, "", orig_name)
+    sub(/^[^(]*\(/, "", s)
+    orig_name = s; sub(/\)[^)]*$/, "", orig_name)
     sub(/^.*\) /, "", s)
     split(s, a, " ")
     t2 = a[12] + a[13]
 
-    # Чтение PSS: сначала smaps_rollup (быстро), затем smaps, затем fallback на VmRSS
     mem_kb = 0
     got_pss = 0
 
     froll = $0 "/smaps_rollup"
     while ((getline rl < froll) > 0) {
         if (rl ~ /^Pss:/) {
-            split(rl, r, /[[:space:]]+/)
+            split(rl, r)
             mem_kb = r[2] + 0
             got_pss = 1
             used_pss = 1
@@ -143,7 +142,7 @@ BEGIN {
         fsmaps = $0 "/smaps"
         while ((getline sm < fsmaps) > 0) {
             if (sm ~ /^Pss:/) {
-                split(sm, r, /[[:space:]]+/)
+                split(sm, r)
                 mem_kb += r[2] + 0
                 got_pss = 1
                 used_pss = 1
@@ -156,7 +155,7 @@ BEGIN {
         fstatus = $0 "/status"
         while ((getline st < fstatus) > 0) {
             if (st ~ /^VmRSS:/) {
-                split(st, r, /[[:space:]]+/)
+                split(st, r)
                 mem_kb = r[2] + 0
                 break
             }
@@ -165,16 +164,16 @@ BEGIN {
     }
 
     exe = (pid in exe_map) ? exe_map[pid] : ""
-    src = (exe ~ /^\/opt\// || exe ~ /\/opt\//) ? "entware" : "system"
+    src = (exe ~ /\/opt\//) ? "entware" : "system"
 
     name = orig_name
     if (orig_name ~ /^python/) {
-        cmd_pipe = "tr '\''\\0'\'' '\'' '\'' < /proc/" pid "/cmdline 2>/dev/null"
+        cmd_pipe = "tr \"\\0\" \" \" < /proc/" pid "/cmdline 2>/dev/null"
         cmd = ""
         cmd_pipe | getline cmd
         close(cmd_pipe)
         if (cmd != "") {
-            n = split(cmd, ca, /[[:space:]]+/)
+            n = split(cmd, ca)
             script = ""
             for (i = 2; i <= n; i++) {
                 if (ca[i] == "") continue
@@ -214,8 +213,7 @@ END {
     tot_cpu = 0; tot_mem = 0; tot_cnt = 0
     ent_cpu = 0; ent_mem = 0; ent_cnt = 0
     metric = used_pss ? "PSS" : "RSS"
-    printf "{\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[",
-        metric, sys_cpu_used, sys_cpu_free, mtot / 1024.0, mused / 1024.0, mavail / 1024.0, stot / 1024.0, sused / 1024.0, upsec
+    printf "{\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[", metric, sys_cpu_used, sys_cpu_free, mtot / 1024.0, mused / 1024.0, mavail / 1024.0, stot / 1024.0, sused / 1024.0, upsec
     first = 1
     for (key in app_cnt) {
         split(key, k, "|")
@@ -236,12 +234,8 @@ END {
 
         if (!first) printf ","
         first = 0
-        printf "{\"name\":\"%s\",\"pkg\":\"%s\",\"src\":\"%s\",\"procs\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}",
-            name, pkg, src, app_cnt[key], app_cpu[key], mb, mpct
+        printf "{\"name\":\"%s\",\"pkg\":\"%s\",\"src\":\"%s\",\"procs\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}", name, pkg, src, app_cnt[key], app_cpu[key], mb, mpct
     }
-    printf "],\"total\":{\"procs\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}",
-        tot_cnt, tot_cpu, tot_mem / 1024.0, (mtot > 0 ? tot_mem * 100.0 / mtot : 0)
-    printf ",\"entware\":{\"procs\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}}\n",
-        ent_cnt, ent_cpu, ent_mem / 1024.0, (mtot > 0 ? ent_mem * 100.0 / mtot : 0)
+    printf "],\"total\":{\"procs\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}", tot_cnt, tot_cpu, tot_mem / 1024.0, (mtot > 0 ? tot_mem * 100.0 / mtot : 0)
+    printf ",\"entware\":{\"procs\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}}\n", ent_cnt, ent_cpu, ent_mem / 1024.0, (mtot > 0 ? ent_mem * 100.0 / mtot : 0)
 }'
-EOF
