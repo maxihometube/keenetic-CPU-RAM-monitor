@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keenetic Monitor v0.0.2</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M8 36h10l6-16 8 28 7-18 5 6h12' fill='none' stroke='%2338bdf8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='52' cy='16' r='5' fill='%2334d399'/%3E%3C/svg%3E">
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+  h1 { font-size: 20px; margin: 0; color: #f8fafc; display: flex; align-items: center; gap: 8px; }
+  .ver { font-size: 11px; font-weight: 600; background: #1e293b; color: #38bdf8; border: 1px solid #334155; padding: 2px 7px; border-radius: 6px; }
+  .meta { font-size: 13px; color: #94a3b8; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .card { background: #1e293b; border-radius: 10px; padding: 14px 16px; }
+  .card .label { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; }
+  .card .val { font-size: 20px; font-weight: 600; margin-top: 4px; color: #38bdf8; }
+  .card .val.ok { color: #34d399; }
+  .card .sub { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  .tabs { display: flex; gap: 6px; }
+  .tab { background: #1e293b; color: #94a3b8; border: 1px solid #334155; padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; }
+  .tab.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
+  .search { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 6px 12px; border-radius: 8px; font-size: 13px; width: 220px; outline: none; }
+  .search:focus { border-color: #38bdf8; }
+  table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 10px; overflow: hidden; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #334155; font-size: 14px; }
+  th { background: #0b1220; color: #94a3b8; font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
+  th:hover, th.sorted { color: #f8fafc; }
+  th .arrow { font-size: 10px; margin-left: 4px; color: #38bdf8; }
+  tr:last-child td { border-bottom: none; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-family: monospace; font-size: 12px; }
+  .badge-ent { background: rgba(167, 139, 250, 0.15); color: #c4b5fd; }
+  .badge-sys { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
+  .bar-bg { width: 65px; height: 6px; background: #334155; border-radius: 3px; display: inline-block; vertical-align: middle; margin-left: 8px; }
+  .bar-fill { height: 100%; border-radius: 3px; background: #38bdf8; }
+  .bar-mem { background: #34d399; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Keenetic Monitor <span class="ver">v0.0.2</span></h1>
+    <div class="meta" id="status">Загрузка...</div>
+  </header>
+  <div class="cards">
+    <div class="card">
+      <div class="label">CPU (Всего)</div>
+      <div class="val" id="tot-cpu">—</div>
+      <div class="sub" id="ent-cpu">Entware: —</div>
+    </div>
+    <div class="card">
+      <div class="label">Доступно ОЗУ</div>
+      <div class="val ok" id="mem-avail">—</div>
+      <div class="sub" id="mem-sub">Всего: — • Entware: —</div>
+    </div>
+    <div class="card">
+      <div class="label">Swap</div>
+      <div class="val" id="swap-val">—</div>
+      <div class="sub" id="swap-sub">—</div>
+    </div>
+    <div class="card">
+      <div class="label">Процессов</div>
+      <div class="val" id="tot-procs">—</div>
+      <div class="sub" id="ent-procs">Entware: —</div>
+    </div>
+    <div class="card">
+      <div class="label">Аптайм</div>
+      <div class="val" id="uptime-val">—</div>
+      <div class="sub">KeeneticOS / Entware</div>
+    </div>
+  </div>
+  <div class="toolbar">
+    <div class="tabs">
+      <button class="tab" data-src="all" onclick="setFilter('all')">Все</button>
+      <button class="tab" data-src="entware" onclick="setFilter('entware')">Entware</button>
+      <button class="tab" data-src="system" onclick="setFilter('system')">KeeneticOS</button>
+    </div>
+    <input class="search" type="text" id="search" placeholder="Поиск процесса или пакета..." oninput="if(lastData) render(lastData)">
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th data-col="name" onclick="setSort('name')">Процесс<span class="arrow"></span></th>
+        <th data-col="pkg" onclick="setSort('pkg')">Источник / Пакет<span class="arrow"></span></th>
+        <th class="num" data-col="procs" onclick="setSort('procs')">Проц.<span class="arrow"></span></th>
+        <th class="num" data-col="cpu" onclick="setSort('cpu')">CPU (%)<span class="arrow"></span></th>
+        <th class="num" data-col="mem_mb" onclick="setSort('mem_mb')">ОЗУ (МБ)<span class="arrow"></span></th>
+        <th class="num" data-col="mem_pct" onclick="setSort('mem_pct')">ОЗУ (%)<span class="arrow"></span></th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+<script>
+const VALID_COLS = ['name', 'pkg', 'procs', 'cpu', 'mem_mb', 'mem_pct'];
+const VALID_SRCS = ['all', 'entware', 'system'];
+
+let sortKey = localStorage.getItem('etop_sort_key');
+if (!VALID_COLS.includes(sortKey)) sortKey = 'cpu';
+
+let sortDir = parseInt(localStorage.getItem('etop_sort_dir'), 10);
+if (sortDir !== 1 && sortDir !== -1) sortDir = -1;
+
+let filterSrc = localStorage.getItem('etop_filter');
+if (!VALID_SRCS.includes(filterSrc)) filterSrc = 'all';
+
+let lastData = null;
+let timer = null;
+
+function updateUIState() {
+  document.querySelectorAll('.tab').forEach(b => {
+    b.classList.toggle('active', b.dataset.src === filterSrc);
+  });
+  document.querySelectorAll('th[data-col]').forEach(th => {
+    const isSorted = th.dataset.col === sortKey;
+    th.classList.toggle('sorted', isSorted);
+    th.querySelector('.arrow').textContent = isSorted ? (sortDir === -1 ? '▼' : '▲') : '';
+  });
+}
+
+function setFilter(src) {
+  filterSrc = src;
+  localStorage.setItem('etop_filter', filterSrc);
+  updateUIState();
+  if (lastData) render(lastData);
+}
+
+function setSort(k) {
+  if (sortKey === k) sortDir *= -1;
+  else { sortKey = k; sortDir = (k === 'name' || k === 'pkg') ? 1 : -1; }
+  localStorage.setItem('etop_sort_key', sortKey);
+  localStorage.setItem('etop_sort_dir', String(sortDir));
+  updateUIState();
+  if (lastData) render(lastData);
+}
+
+function fmtUptime(sec) {
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  if (d > 0) return `${d}д ${h}ч ${m}м`;
+  if (h > 0) return `${h}ч ${m}м`;
+  return `${m}м ${sec % 60}с`;
+}
+
+function render(d) {
+  lastData = d;
+  document.getElementById('tot-cpu').textContent = d.total.cpu.toFixed(1) + '%';
+  document.getElementById('ent-cpu').textContent = 'Entware: ' + d.entware.cpu.toFixed(1) + '%';
+
+  const availPct = d.mem_total_mb > 0 ? (d.mem_avail_mb * 100 / d.mem_total_mb) : 0;
+  document.getElementById('mem-avail').textContent = d.mem_avail_mb.toFixed(0) + ' МБ (' + availPct.toFixed(0) + '%)';
+  document.getElementById('mem-sub').textContent = 'Всего: ' + Math.round(d.mem_total_mb) + ' МБ • Entware: ' + d.entware.mem_mb.toFixed(0) + ' МБ';
+
+  if (d.swap_total_mb > 0) {
+    const swapPct = d.swap_used_mb * 100 / d.swap_total_mb;
+    document.getElementById('swap-val').textContent = d.swap_used_mb.toFixed(1) + ' МБ';
+    document.getElementById('swap-sub').textContent = 'из ' + Math.round(d.swap_total_mb) + ' МБ (' + swapPct.toFixed(1) + '%)';
+  } else {
+    document.getElementById('swap-val').textContent = 'Выкл';
+    document.getElementById('swap-sub').textContent = 'Swap не подключён';
+  }
+
+  document.getElementById('tot-procs').textContent = d.total.procs;
+  document.getElementById('ent-procs').textContent = 'Entware: ' + d.entware.procs;
+  document.getElementById('uptime-val').textContent = fmtUptime(d.uptime_sec || 0);
+
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const apps = d.apps.filter(a => {
+    if (filterSrc !== 'all' && a.src !== filterSrc) return false;
+    if (q && !a.name.toLowerCase().includes(q) && !a.pkg.toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a, b) => {
+    const va = a[sortKey], vb = b[sortKey];
+    return (typeof va === 'string' ? va.localeCompare(vb) : va - vb) * sortDir;
+  });
+
+  document.getElementById('rows').innerHTML = apps.map(a => `
+    <tr>
+      <td><b>${a.name}</b></td>
+      <td><span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${a.pkg}</span></td>
+      <td class="num">${a.procs}</td>
+      <td class="num">${a.cpu.toFixed(1)}%<span class="bar-bg"><span class="bar-fill" style="width:${Math.min(100, a.cpu)}%"></span></span></td>
+      <td class="num">${a.mem_mb.toFixed(2)}</td>
+      <td class="num">${a.mem_pct.toFixed(1)}%<span class="bar-bg"><span class="bar-fill bar-mem" style="width:${Math.min(100, a.mem_pct)}%"></span></span></td>
+    </tr>
+  `).join('');
+  document.getElementById('status').textContent = 'Обновлено: ' + new Date().toLocaleTimeString();
+}
+
+async function poll() {
+  try {
+    const r = await fetch('/cgi-bin/stats');
+    if (r.ok) render(await r.json());
+    else document.getElementById('status').textContent = 'HTTP ошибка: ' + r.status;
+  } catch (e) {
+    document.getElementById('status').textContent = 'Ошибка соединения...';
+  }
+  if (!document.hidden) timer = setTimeout(poll, 3000);
+}
+
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(timer);
+  if (!document.hidden) poll();
+});
+
+updateUIState();
+poll();
+</script>
+</body>
+</html>

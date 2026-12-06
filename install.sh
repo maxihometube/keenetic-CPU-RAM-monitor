@@ -1,0 +1,46 @@
+#!/bin/sh
+set -e
+
+REPO="maxihometube/keenetic-CPU-RAM-monitor"
+BRANCH="main"
+BASE_URL="https://raw.githubusercontent.com/${REPO}/${BRANCH}"
+
+WWW_DIR="/opt/share/www/entware-top"
+CONF_FILE="/opt/etc/lighttpd/entware-top.conf"
+INIT_FILE="/opt/etc/init.d/S99entware-top-web"
+
+if [ "$1" = "uninstall" ]; then
+    echo "Удаление Keenetic Entware Monitor..."
+    [ -x "$INIT_FILE" ] && "$INIT_FILE" stop || true
+    rm -rf "$WWW_DIR" "$CONF_FILE" "$INIT_FILE" /tmp/entware_pkg_map
+    echo "Готово."
+    exit 0
+fi
+
+echo "==> Проверка зависимостей..."
+if ! command -v lighttpd >/dev/null 2>&1 || [ ! -f /opt/lib/lighttpd/mod_cgi.so ] || ! command -v curl >/dev/null 2>&1; then
+    opkg update
+    opkg install lighttpd lighttpd-mod-cgi curl
+fi
+
+echo "==> Загрузка файлов из GitHub (${REPO})..."
+mkdir -p "${WWW_DIR}/cgi-bin" /opt/etc/lighttpd /opt/etc/init.d
+
+curl -fsSL "${BASE_URL}/www/index.html" -o "${WWW_DIR}/index.html"
+curl -fsSL "${BASE_URL}/www/cgi-bin/stats" -o "${WWW_DIR}/cgi-bin/stats"
+curl -fsSL "${BASE_URL}/init.d/S99entware-top-web" -o "${INIT_FILE}"
+
+if [ ! -f "$CONF_FILE" ]; then
+    curl -fsSL "${BASE_URL}/config/entware-top.conf" -o "${CONF_FILE}"
+else
+    echo "==> Конфиг ${CONF_FILE} уже существует — оставляем без изменений."
+fi
+
+chmod +x "${WWW_DIR}/cgi-bin/stats" "$INIT_FILE"
+
+echo "==> Запуск сервиса..."
+"$INIT_FILE" restart
+
+PORT=$(awk -F'=' '/^server\.port/ { gsub(/[^0-9]/, "", $2); print $2 }' "$CONF_FILE")
+echo ""
+echo "Готово! Монитор доступен по адресу: http://<IP_роутера>:${PORT:-18474}"

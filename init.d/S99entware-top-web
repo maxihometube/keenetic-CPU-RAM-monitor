@@ -1,0 +1,30 @@
+#!/bin/sh
+
+CONF="/opt/etc/lighttpd/entware-top.conf"
+PIDFILE="/var/run/entware-top-web.pid"
+
+case "$1" in
+  start)
+    if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+      echo "Already running"
+    else
+      /opt/sbin/lighttpd -f "$CONF"
+      echo "Started entware-top web on port 18474"
+    fi
+    ;;
+  stop)
+    if [ -f "$PIDFILE" ]; then
+      kill "$(cat "$PIDFILE")" 2>/dev/null
+      rm -f "$PIDFILE"
+      echo "Stopped"
+    fi
+    ;;
+  restart)
+    "$0" stop
+    sleep 1
+    "$0" start
+    ;;
+  *)
+    echo "Usage: $0 {start|stop|restart}"
+    ;;
+esac
