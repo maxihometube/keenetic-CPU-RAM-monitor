@@ -1,0 +1,42 @@
+#!/bin/sh
+export PATH=/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+printf "Content-Type: application/json; charset=utf-8\r\n"
+printf "Cache-Control: no-cache\r\n\r\n"
+
+if [ "$REQUEST_METHOD" != "POST" ]; then
+    printf '{"ok":false,"error":"Только POST-запрос"}\n'
+    exit 0
+fi
+
+REPO="maxihometube/keenetic-CPU-RAM-monitor"
+BASE_URL="https://raw.githubusercontent.com/${REPO}/main" WWW_DIR="/opt/share/www/entware-top" INIT_FILE="/opt/etc/init.d/S99entware-top-web" TMP="/tmp/.etop_upd_$$"
+
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP"
+
+if ! command -v curl >/dev/null 2>&1; then
+    printf '{"ok":false,"error":"Не установлен curl (opkg install curl)"}\n'
+    exit 0
+fi
+
+if ! curl -fsSL --max-time 15 "${BASE_URL}/www/index.html" -o "${TMP}/index.html" || \
+   ! curl -fsSL --max-time 15 "${BASE_URL}/www/cgi-bin/stats" -o "${TMP}/stats" || \
+   ! curl -fsSL --max-time 15 "${BASE_URL}/www/cgi-bin/update" -o "${TMP}/update" || \
+   ! curl -fsSL --max-time 15 "${BASE_URL}/init.d/S99entware-top-web" -o "${TMP}/init"; then
+    printf '{"ok":false,"error":"Ошибка загрузки файлов с GitHub"}\n'
+    exit 0
+fi
+
+if [ ! -s "${TMP}/index.html" ] \vert{}\vert{} [ ! -s "${TMP}/stats" ]; then
+    printf '{"ok":false,"error":"Получены пустые файлы"}\n'
+    exit 0
+fi
+
+mv "${TMP}/index.html" "${WWW_DIR}/index.html"
+mv "${TMP}/stats" "${WWW_DIR}/cgi-bin/stats"
+mv "${TMP}/update" "${WWW_DIR}/cgi-bin/update"
+mv "${TMP}/init" "${INIT_FILE}"
+chmod +x "${WWW_DIR}/cgi-bin/stats" "${WWW_DIR}/cgi-bin/update" "${INIT_FILE}"
+
+printf '{"ok":true,"message":"Обновлено с GitHub"}\n'

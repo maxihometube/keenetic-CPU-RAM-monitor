@@ -3,58 +3,110 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Keenetic Monitor v0.0.2</title>
+<title>Keenetic Monitor v0.0.3</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M8 36h10l6-16 8 28 7-18 5 6h12' fill='none' stroke='%2338bdf8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='52' cy='16' r='5' fill='%2334d399'/%3E%3C/svg%3E">
 <style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
-  .wrap { max-width: 1040px; margin: 0 auto; }
-  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 18px; }
+  .wrap { max-width: 1060px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
   h1 { font-size: 20px; margin: 0; color: #f8fafc; display: flex; align-items: center; gap: 8px; }
   .ver { font-size: 11px; font-weight: 600; background: #1e293b; color: #38bdf8; border: 1px solid #334155; padding: 2px 7px; border-radius: 6px; }
+  .hdr-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .meta { font-size: 13px; color: #94a3b8; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin-bottom: 16px; }
-  .card { background: #1e293b; border-radius: 10px; padding: 14px 16px; }
+  .btn-upd { background: #1e293b; color: #38bdf8; border: 1px solid #334155; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; transition: background .15s; }
+  .btn-upd:hover { background: #26354d; border-color: #38bdf8; }
+  .btn-upd:disabled { opacity: 0.6; cursor: wait; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .card { background: #1e293b; border-radius: 10px; padding: 13px 15px; }
   .card .label { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; }
-  .card .val { font-size: 20px; font-weight: 600; margin-top: 4px; color: #38bdf8; }
+  .card .val { font-size: 19px; font-weight: 600; margin-top: 4px; color: #38bdf8; }
   .card .val.ok { color: #34d399; }
-  .card .sub { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+  .card .sub { font-size: 12px; color: #94a3b8; margin-top: 4px; line-height: 1.4; }
+  .card-bar { height: 5px; background: #334155; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .card-bar > span { display: block; height: 100%; border-radius: 3px; background: #38bdf8; transition: width .3s; }
+  .card-bar > span.mem { background: #34d399; }
+
   .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-  .tabs { display: flex; gap: 6px; }
-  .tab { background: #1e293b; color: #94a3b8; border: 1px solid #334155; padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab { background: #1e293b; color: #94a3b8; border: 1px solid #334155; padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; }
   .tab.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
-  .search { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 6px 12px; border-radius: 8px; font-size: 13px; width: 220px; outline: none; }
+  .search { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 7px 12px; border-radius: 8px; font-size: 13px; width: 240px; outline: none; }
   .search:focus { border-color: #38bdf8; }
-  table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 10px; overflow: hidden; }
-  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #334155; font-size: 14px; }
+
+  .table-wrap { overflow-x: auto; border-radius: 10px; background: #1e293b; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; min-width: 560px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #334155; font-size: 14px; }
   th { background: #0b1220; color: #94a3b8; font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
   th:hover, th.sorted { color: #f8fafc; }
   th .arrow { font-size: 10px; margin-left: 4px; color: #38bdf8; }
+  tbody tr { cursor: pointer; transition: background .12s; }
+  tbody tr:hover { background: #26354d; }
   tr:last-child td { border-bottom: none; }
-  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .proc-name { font-weight: 600; color: #f1f5f9; }
+  .proc-hint { display: inline-block; margin-left: 6px; font-size: 11px; color: #64748b; font-weight: 400; }
   .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-family: monospace; font-size: 12px; }
   .badge-ent { background: rgba(167, 139, 250, 0.15); color: #c4b5fd; }
   .badge-sys { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
-  .bar-bg { width: 65px; height: 6px; background: #334155; border-radius: 3px; display: inline-block; vertical-align: middle; margin-left: 8px; }
+  .bar-bg { width: 58px; height: 6px; background: #334155; border-radius: 3px; display: inline-block; vertical-align: middle; margin-left: 8px; }
   .bar-fill { height: 100%; border-radius: 3px; background: #38bdf8; }
   .bar-mem { background: #34d399; }
+
+  /* Всплывающее окно описания процесса */
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
+  .modal-bg.open { display: flex; }
+  .modal { background: #1e293b; border: 1px solid #334155; border-radius: 12px; max-width: 440px; width: 100%; padding: 18px; box-shadow: 0 20px 40px rgba(0,0,0,0.45); }
+  .modal-hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+  .modal-title { font-size: 17px; font-weight: 700; color: #f8fafc; word-break: break-word; }
+  .modal-close { background: none; border: none; color: #94a3b8; font-size: 22px; line-height: 1; cursor: pointer; padding: 0 4px; }
+  .modal-close:hover { color: #f8fafc; }
+  .modal-desc { font-size: 14px; line-height: 1.5; color: #cbd5e1; margin: 12px 0; }
+  .modal-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: #0f172a; border-radius: 8px; padding: 10px; font-size: 12px; }
+  .modal-stats b { display: block; font-size: 14px; color: #38bdf8; margin-top: 2px; }
+
+  /* Адаптация под смартфон */
+  @media (max-width: 640px) {
+    body { padding: 12px 10px; }
+    h1 { font-size: 18px; }
+    .cards { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .card { padding: 10px 12px; }
+    .card .val { font-size: 16px; }
+    .card .sub { font-size: 11px; }
+    .toolbar { flex-direction: column; align-items: stretch; }
+    .tabs { width: 100%; }
+    .tab { flex: 1; text-align: center; padding: 9px 6px; }
+    .search { width: 100%; padding: 9px 12px; font-size: 14px; }
+    table { min-width: 0; }
+    th, td { padding: 9px 8px; font-size: 13px; }
+    .col-procs, .col-mpct, .bar-bg, .proc-hint { display: none; }
+    .badge { font-size: 11px; padding: 2px 6px; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>Keenetic Monitor <span class="ver">v0.0.2</span></h1>
-    <div class="meta" id="status">Загрузка...</div>
+    <h1>Keenetic Monitor <span class="ver">v0.0.3</span></h1>
+    <div class="hdr-right">
+      <div class="meta" id="status">Загрузка...</div>
+      <button class="btn-upd" id="btn-upd" onclick="doUpdate()">↻ Обновить</button>
+    </div>
   </header>
+
   <div class="cards">
     <div class="card">
-      <div class="label">CPU (Всего)</div>
+      <div class="label">CPU (Занято / Свободно)</div>
       <div class="val" id="tot-cpu">—</div>
-      <div class="sub" id="ent-cpu">Entware: —</div>
+      <div class="sub" id="sub-cpu">Свободно: — • Entware: —</div>
+      <div class="card-bar"><span id="bar-cpu" style="width:0%"></span></div>
     </div>
     <div class="card">
-      <div class="label">Доступно ОЗУ</div>
-      <div class="val ok" id="mem-avail">—</div>
-      <div class="sub" id="mem-sub">Всего: — • Entware: —</div>
+      <div class="label">ОЗУ (Занято / Свободно)</div>
+      <div class="val ok" id="mem-used">—</div>
+      <div class="sub" id="mem-sub">Свободно: — • Всего: —</div>
+      <div class="card-bar"><span class="mem" id="bar-mem" style="width:0%"></span></div>
     </div>
     <div class="card">
       <div class="label">Swap</div>
@@ -62,16 +114,12 @@
       <div class="sub" id="swap-sub">—</div>
     </div>
     <div class="card">
-      <div class="label">Процессов</div>
+      <div class="label">Процессов / Аптайм</div>
       <div class="val" id="tot-procs">—</div>
-      <div class="sub" id="ent-procs">Entware: —</div>
-    </div>
-    <div class="card">
-      <div class="label">Аптайм</div>
-      <div class="val" id="uptime-val">—</div>
-      <div class="sub">KeeneticOS / Entware</div>
+      <div class="sub" id="uptime-sub">Аптайм: —</div>
     </div>
   </div>
+
   <div class="toolbar">
     <div class="tabs">
       <button class="tab" data-src="all" onclick="setFilter('all')">Все</button>
@@ -80,26 +128,97 @@
     </div>
     <input class="search" type="text" id="search" placeholder="Поиск процесса или пакета..." oninput="if(lastData) render(lastData)">
   </div>
-  <table>
-    <thead>
-      <tr>
-        <th data-col="name" onclick="setSort('name')">Процесс<span class="arrow"></span></th>
-        <th data-col="pkg" onclick="setSort('pkg')">Источник / Пакет<span class="arrow"></span></th>
-        <th class="num" data-col="procs" onclick="setSort('procs')">Проц.<span class="arrow"></span></th>
-        <th class="num" data-col="cpu" onclick="setSort('cpu')">CPU (%)<span class="arrow"></span></th>
-        <th class="num" data-col="mem_mb" onclick="setSort('mem_mb')">ОЗУ (МБ)<span class="arrow"></span></th>
-        <th class="num" data-col="mem_pct" onclick="setSort('mem_pct')">ОЗУ (%)<span class="arrow"></span></th>
-      </tr>
-    </thead>
-    <tbody id="rows"></tbody>
-  </table>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th data-col="name" onclick="setSort('name')">Процесс<span class="arrow"></span></th>
+          <th data-col="pkg" onclick="setSort('pkg')">Пакет<span class="arrow"></span></th>
+          <th class="num col-procs" data-col="procs" onclick="setSort('procs')">Проц.<span class="arrow"></span></th>
+          <th class="num" data-col="cpu" onclick="setSort('cpu')">CPU (%)<span class="arrow"></span></th>
+          <th class="num" data-col="mem_mb" onclick="setSort('mem_mb')"><span id="th-mem">PSS</span> (МБ)<span class="arrow"></span></th>
+          <th class="num col-mpct" data-col="mem_pct" onclick="setSort('mem_pct')">ОЗУ (%)<span class="arrow"></span></th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
 </div>
+
+<div class="modal-bg" id="modal-bg" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div>
+        <div class="modal-title" id="m-title"></div>
+        <div style="margin-top:4px" id="m-badge"></div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-desc" id="m-desc"></div>
+    <div class="modal-stats">
+      <div>Процессов<b id="m-procs"></b></div>
+      <div>CPU<b id="m-cpu"></b></div>
+      <div>Память (<span id="m-metric">PSS</span>)<b id="m-mem"></b></div>
+    </div>
+  </div>
+</div>
+
 <script>
+const PROC_INFO = {
+  ndm: "Главный управляющий демон KeeneticOS. Отвечает за маршрутизацию, Wi-Fi, фаервол, веб-интерфейс и USB.",
+  nginx: "Встроенный веб-сервер и обратный прокси KeeneticOS (веб-интерфейс роутера и KeenDNS/CrazeDNS).",
+  lighttpd: "Лёгкий веб-сервер. В KeeneticOS обслуживает WebDAV/Captive Portal; в Entware — этот монитор или веб-сервисы.",
+  transmissiond: "Торрент-клиент Transmission. Скачивает и раздаёт торренты на подключённый USB-накопитель.",
+  https_dns_proxy: "Системный прокси DNS-over-HTTPS (DoH) для шифрования DNS-запросов.",
+  ndnproxy: "Системный DNS-прокси KeeneticOS, кеширует и перенаправляет DNS-запросы клиентов сети.",
+  dhcpd: "DHCP-сервер — автоматически раздаёт IP-адреса устройствам в локальной сети.",
+  dropbear: "Лёгкий SSH-сервер Entware для удалённого подключения к консоли роутера.",
+  "tsmb-server": "Сервер SMB/CIFS (Samba) — общий сетевой доступ к файлам на USB-диске для Windows/macOS.",
+  minidlna: "DLNA-медиасервер для трансляции фильмов, фото и музыки на телевизоры и плееры в сети.",
+  coalagent: "Системный агент облачной телеметрии и мобильного приложения Keenetic.",
+  wind: "Системный сервис управления Wi-Fi интерфейсами и беспроводными клиентами KeeneticOS.",
+  cron: "Планировщик задач Entware — запускает скрипты и команды по расписанию.",
+  sh: "Командная оболочка Linux (BusyBox ash), выполняющая системные и пользовательские скрипты.",
+  sleep: "Вспомогательная утилита паузы, вызываемая внутри shell-скриптов (не потребляет CPU).",
+  python3: "Интерпретатор Python 3 из Entware, выполняющий пользовательский скрипт или веб-сервис.",
+  xray: "Прокси-ядро Xray (VLESS/VMess/Trojan) для обхода блокировок и маршрутизации трафика.",
+  "sing-box": "Универсальная прокси-платформа (VLESS, WireGuard, Hysteria и др.) в Entware.",
+  AdGuardHome: "Локальный DNS-сервер с блокировкой рекламы и трекеров для всей сети.",
+  tor: "Анонимная маршрутизация трафика через сеть Tor.",
+  d2kd: "Демон стороннего комплекса d2k (управление/маршрутизация в Entware).",
+  d2kc: "Клиент/ядро стороннего комплекса d2k (обработка и шифрование трафика).",
+  d2ktg: "Telegram-бот управления комплексом d2k.",
+  d2kpanel: "Веб-панель управления комплексом d2k.",
+  "usb-storage": "Поток ядра Linux для работы с подключёнными USB-флешками и дисками.",
+  writeback: "Поток ядра Linux, сбрасывающий кешированные данные из ОЗУ на накопитель."
+};
+
+function getProcDescription(a) {
+  const base = a.name.split(' ')[0];
+  if (a.name.startsWith('python3 (')) {
+    const sc = a.name.slice(9, -1);
+    return `Пользовательский Python-скрипт «${sc}», запущенный в среде Entware.`;
+  }
+  if (PROC_INFO[a.name]) return PROC_INFO[a.name];
+  if (PROC_INFO[base]) return PROC_INFO[base];
+  if (/^kworker/.test(base)) return "Рабочий поток ядра Linux (обработка отложенных задач оборудования и драйверов).";
+  if (/^ksoftirqd/.test(base)) return "Поток ядра Linux для обработки программных прерываний (сетевые пакеты, таймеры).";
+  if (/^(kswapd|kcompactd)/.test(base)) return "Поток ядра Linux для управления оперативной памятью и файлом подкачки Swap.";
+  if (/^(tsmb|smb|wed_|mt79|wifi)/.test(base)) return "Системный поток ядра KeeneticOS (драйвер Wi-Fi, сети или файлового сервера SMB).";
+  if (a.src === 'entware') {
+    return a.pkg !== 'entware'
+      ? `Процесс из установленного пакета Entware «${a.pkg}».`
+      : "Сторонний процесс или скрипт, запущенный из каталога /opt (Entware).";
+  }
+  return "Системный процесс прошивки KeeneticOS или ядра Linux.";
+}
+
 const VALID_COLS = ['name', 'pkg', 'procs', 'cpu', 'mem_mb', 'mem_pct'];
 const VALID_SRCS = ['all', 'entware', 'system'];
 
 let sortKey = localStorage.getItem('etop_sort_key');
-if (!VALID_COLS.includes(sortKey)) sortKey = 'cpu';
+if (!VALID_COLS.includes(sortKey)) sortKey = 'mem_mb';
 
 let sortDir = parseInt(localStorage.getItem('etop_sort_dir'), 10);
 if (sortDir !== 1 && sortDir !== -1) sortDir = -1;
@@ -108,6 +227,7 @@ let filterSrc = localStorage.getItem('etop_filter');
 if (!VALID_SRCS.includes(filterSrc)) filterSrc = 'all';
 
 let lastData = null;
+let currentList = [];
 let timer = null;
 
 function updateUIState() {
@@ -146,14 +266,64 @@ function fmtUptime(sec) {
   return `${m}м ${sec % 60}с`;
 }
 
+function openModal(idx) {
+  const a = currentList[idx];
+  if (!a) return;
+  document.getElementById('m-title').textContent = a.name;
+  document.getElementById('m-badge').innerHTML = `<span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${a.pkg}</span>`;
+  document.getElementById('m-desc').textContent = getProcDescription(a);
+  document.getElementById('m-procs').textContent = a.procs;
+  document.getElementById('m-cpu').textContent = a.cpu.toFixed(1) + '%';
+  document.getElementById('m-metric').textContent = (lastData && lastData.mem_metric) || 'PSS';
+  document.getElementById('m-mem').textContent = a.mem_mb.toFixed(2) + ' МБ (' + a.mem_pct.toFixed(1) + '%)';
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal-bg').classList.remove('open');
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+async function doUpdate() {
+  if (!confirm('Скачать и установить последнюю версию монитора с GitHub?')) return;
+  const btn = document.getElementById('btn-upd');
+  btn.disabled = true;
+  btn.textContent = 'Обновление...';
+  try {
+    const r = await fetch('/cgi-bin/update', { method: 'POST' });
+    const res = await r.json();
+    if (res.ok) {
+      btn.textContent = 'Готово!';
+      setTimeout(() => location.reload(), 600);
+    } else {
+      alert('Ошибка обновления: ' + (res.error || 'неизвестная ошибка'));
+      btn.disabled = false;
+      btn.textContent = '↻ Обновить';
+    }
+  } catch (e) {
+    alert('Не удалось связаться с /cgi-bin/update');
+    btn.disabled = false;
+    btn.textContent = '↻ Обновить';
+  }
+}
+
 function render(d) {
   lastData = d;
-  document.getElementById('tot-cpu').textContent = d.total.cpu.toFixed(1) + '%';
-  document.getElementById('ent-cpu').textContent = 'Entware: ' + d.entware.cpu.toFixed(1) + '%';
+  const metric = d.mem_metric || 'PSS';
+  document.getElementById('th-mem').textContent = metric;
 
-  const availPct = d.mem_total_mb > 0 ? (d.mem_avail_mb * 100 / d.mem_total_mb) : 0;
-  document.getElementById('mem-avail').textContent = d.mem_avail_mb.toFixed(0) + ' МБ (' + availPct.toFixed(0) + '%)';
-  document.getElementById('mem-sub').textContent = 'Всего: ' + Math.round(d.mem_total_mb) + ' МБ • Entware: ' + d.entware.mem_mb.toFixed(0) + ' МБ';
+  const cpuUsed = d.cpu_used_pct != null ? d.cpu_used_pct : d.total.cpu;
+  const cpuFree = d.cpu_free_pct != null ? d.cpu_free_pct : Math.max(0, 100 - cpuUsed);
+  document.getElementById('tot-cpu').textContent = cpuUsed.toFixed(1) + '% / ' + cpuFree.toFixed(1) + '%';
+  document.getElementById('sub-cpu').textContent = 'Entware: ' + d.entware.cpu.toFixed(1) + '%';
+  document.getElementById('bar-cpu').style.width = Math.min(100, cpuUsed) + '%';
+
+  const memUsed = d.mem_used_mb != null ? d.mem_used_mb : (d.mem_total_mb - d.mem_avail_mb);
+  const usedPct = d.mem_total_mb > 0 ? (memUsed * 100 / d.mem_total_mb) : 0;
+  document.getElementById('mem-used').textContent = Math.round(memUsed) + ' / ' + Math.round(d.mem_avail_mb) + ' МБ';
+  document.getElementById('mem-sub').textContent = 'Всего: ' + Math.round(d.mem_total_mb) + ' МБ • Entware (' + metric + '): ' + d.entware.mem_mb.toFixed(0) + ' МБ';
+  document.getElementById('bar-mem').style.width = Math.min(100, usedPct) + '%';
 
   if (d.swap_total_mb > 0) {
     const swapPct = d.swap_used_mb * 100 / d.swap_total_mb;
@@ -164,12 +334,11 @@ function render(d) {
     document.getElementById('swap-sub').textContent = 'Swap не подключён';
   }
 
-  document.getElementById('tot-procs').textContent = d.total.procs;
-  document.getElementById('ent-procs').textContent = 'Entware: ' + d.entware.procs;
-  document.getElementById('uptime-val').textContent = fmtUptime(d.uptime_sec || 0);
+  document.getElementById('tot-procs').textContent = d.total.procs + ' (Ent: ' + d.entware.procs + ')';
+  document.getElementById('uptime-sub').textContent = 'Аптайм: ' + fmtUptime(d.uptime_sec || 0);
 
   const q = document.getElementById('search').value.trim().toLowerCase();
-  const apps = d.apps.filter(a => {
+  currentList = d.apps.filter(a => {
     if (filterSrc !== 'all' && a.src !== filterSrc) return false;
     if (q && !a.name.toLowerCase().includes(q) && !a.pkg.toLowerCase().includes(q)) return false;
     return true;
@@ -178,14 +347,14 @@ function render(d) {
     return (typeof va === 'string' ? va.localeCompare(vb) : va - vb) * sortDir;
   });
 
-  document.getElementById('rows').innerHTML = apps.map(a => `
-    <tr>
-      <td><b>${a.name}</b></td>
+  document.getElementById('rows').innerHTML = currentList.map((a, idx) => `
+    <tr onclick="openModal(${idx})">
+      <td><span class="proc-name">${a.name}</span><span class="proc-hint">ⓘ</span></td>
       <td><span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${a.pkg}</span></td>
-      <td class="num">${a.procs}</td>
+      <td class="num col-procs">${a.procs}</td>
       <td class="num">${a.cpu.toFixed(1)}%<span class="bar-bg"><span class="bar-fill" style="width:${Math.min(100, a.cpu)}%"></span></span></td>
       <td class="num">${a.mem_mb.toFixed(2)}</td>
-      <td class="num">${a.mem_pct.toFixed(1)}%<span class="bar-bg"><span class="bar-fill bar-mem" style="width:${Math.min(100, a.mem_pct)}%"></span></span></td>
+      <td class="num col-mpct">${a.mem_pct.toFixed(1)}%<span class="bar-bg"><span class="bar-fill bar-mem" style="width:${Math.min(100, a.mem_pct)}%"></span></span></td>
     </tr>
   `).join('');
   document.getElementById('status').textContent = 'Обновлено: ' + new Date().toLocaleTimeString();
