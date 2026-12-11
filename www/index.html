@@ -6,116 +6,130 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <title>Keenetic Monitor v0.0.4</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M8 36h10l6-16 8 28 7-18 5 6h12' fill='none' stroke='%2338bdf8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='52' cy='16' r='5' fill='%2334d399'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M8 36h10l6-16 8 28 7-18 5 6h12' fill='none' stroke='%2334d399' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='52' cy='16' r='5' fill='%2338bdf8'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 18px; }
-  .wrap { max-width: 1060px; margin: 0 auto; }
-  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
-  h1 { font-size: 20px; margin: 0; color: #f8fafc; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .ver { font-size: 11px; font-weight: 600; background: #1e293b; color: #38bdf8; border: 1px solid #334155; padding: 2px 7px; border-radius: 6px; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b1120; color: #e2e8f0; margin: 0; padding: 18px; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  h1 { font-size: 20px; margin: 0; color: #f8fafc; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; letter-spacing: -0.2px; }
+  .ver { font-size: 11px; font-weight: 600; background: #162033; color: #38bdf8; border: 1px solid #293852; padding: 2px 8px; border-radius: 6px; letter-spacing: 0.2px; }
   .hdr-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .meta { font-size: 12.5px; color: #94a3b8; }
-  .btn-icon { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; width: 32px; height: 32px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: border-color .15s, color .15s, background .15s; }
-  .btn-icon:hover { border-color: #38bdf8; color: #38bdf8; background: #26354d; }
+  .meta { font-size: 12.5px; color: #94a3b8; font-variant-numeric: tabular-nums; margin-right: 2px; }
+  .btn-icon { background: #162033; color: #cbd5e1; border: 1px solid #293852; width: 32px; height: 32px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: border-color .15s, color .15s, background .15s; }
+  .btn-icon:hover { border-color: #38bdf8; color: #38bdf8; background: #1e2d45; }
   .btn-icon svg { width: 15px; height: 15px; display: block; }
   .btn-icon.spin svg { animation: etop-spin .65s linear infinite; }
   @keyframes etop-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-  .ctrl { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 13px; cursor: pointer; outline: none; }
+  .ctrl { background: #162033; color: #cbd5e1; border: 1px solid #293852; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 13px; cursor: pointer; outline: none; transition: border-color .15s; }
   .ctrl:hover { border-color: #38bdf8; }
-  .btn-upd { background: #1e293b; color: #38bdf8; border: 1px solid #334155; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; transition: background .15s; }
-  .btn-upd:hover { background: #26354d; border-color: #38bdf8; }
+  .btn-upd { background: #162033; color: #38bdf8; border: 1px solid #293852; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; transition: background .15s, border-color .15s; }
+  .btn-upd:hover { background: #1e2d45; border-color: #38bdf8; }
   .btn-upd:disabled { opacity: 0.6; cursor: wait; }
 
-  .upd-bar { display: none; background: #1e293b; border: 1px solid #334155; border-left: 3px solid #38bdf8; border-radius: 10px; padding: 11px 14px; margin-bottom: 14px; font-size: 13.5px; }
+  .upd-bar { display: none; background: #162033; border: 1px solid #293852; border-left: 3px solid #38bdf8; border-radius: 10px; padding: 11px 14px; margin-bottom: 14px; font-size: 13.5px; }
   .upd-bar.open { display: block; }
   .upd-bar.ok { border-left-color: #34d399; }
   .upd-bar.err { border-left-color: #f87171; }
   .upd-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
   .upd-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .btn-primary { background: #38bdf8; color: #0f172a; border: none; padding: 6px 12px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .btn-primary { background: #38bdf8; color: #0b1120; border: none; padding: 6px 12px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; }
   .btn-primary:hover { background: #7dd3fc; }
   .btn-primary:disabled { opacity: 0.6; cursor: wait; }
-  .btn-ghost { background: transparent; color: #94a3b8; border: 1px solid #334155; padding: 5px 10px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
+  .btn-ghost { background: transparent; color: #94a3b8; border: 1px solid #293852; padding: 5px 10px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
   .btn-ghost:hover { color: #f8fafc; border-color: #64748b; }
-  .btn-sm { background: #1e293b; color: #38bdf8; border: 1px solid #334155; padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 500; cursor: pointer; margin-top: 8px; }
-  .btn-sm:hover { background: #26354d; border-color: #38bdf8; }
+  .btn-sm { background: #162033; color: #38bdf8; border: 1px solid #293852; padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 500; cursor: pointer; margin-top: 8px; align-self: flex-start; }
+  .btn-sm:hover { background: #1e2d45; border-color: #38bdf8; }
   .btn-sm:disabled { opacity: 0.6; cursor: wait; }
-  .upd-details { margin-top: 8px; border-top: 1px solid #334155; padding-top: 8px; }
+  .upd-details { margin-top: 8px; border-top: 1px solid #293852; padding-top: 8px; }
   .upd-details summary { cursor: pointer; color: #38bdf8; font-size: 13px; user-select: none; }
   .upd-notes { margin: 6px 0 0; color: #cbd5e1; font-size: 12.5px; line-height: 1.5; white-space: pre-line; }
 
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-bottom: 14px; }
-  .card { background: #1e293b; border-radius: 10px; padding: 13px 15px; }
-  .card .label { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .pill { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 5px; background: rgba(52, 211, 153, 0.14); color: #34d399; text-transform: none; letter-spacing: 0; white-space: nowrap; }
-  .pill.warn { background: rgba(251, 191, 36, 0.16); color: #fbbf24; }
-  .pill.bad { background: rgba(248, 113, 113, 0.18); color: #f87171; }
+  /* 4 верхние карточки — ровная сетка с выравниванием по нижней линии */
+  .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .card { background: #162033; border: 1px solid #23314a; border-radius: 12px; padding: 14px 15px; display: flex; flex-direction: column; min-height: 146px; }
+  .card .label { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.45px; display: flex; justify-content: space-between; align-items: center; gap: 6px; min-height: 18px; }
+  .pill { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 5px; background: rgba(52, 211, 153, 0.14); color: #34d399; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+  .pill.warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+  .pill.bad { background: rgba(239, 68, 68, 0.18); color: #f87171; }
   .pill.mute { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
-  .card .val { font-size: 19px; font-weight: 600; margin-top: 4px; color: #38bdf8; }
+  .card .val { font-size: 19px; font-weight: 700; margin-top: 4px; color: #38bdf8; font-variant-numeric: tabular-nums; letter-spacing: -0.2px; }
   .card .val.ok { color: #34d399; }
-  .card .sub { font-size: 12px; color: #94a3b8; margin-top: 4px; line-height: 1.4; }
-  .card-bar { height: 5px; background: #334155; border-radius: 3px; margin-top: 8px; overflow: hidden; }
-  .card-bar > span { display: block; height: 100%; border-radius: 3px; background: #38bdf8; transition: width .3s; }
-  .card-bar > span.mem { background: #34d399; }
-  .card-bar > span.warn { background: #fbbf24; }
-  .card-bar > span.bad { background: #f87171; }
+  .card .sub { font-size: 11.5px; color: #94a3b8; margin-top: 3px; line-height: 1.35; }
+  .card-foot { margin-top: auto; padding-top: 10px; }
+  .card-bar { height: 5px; background: #26344d; border-radius: 3px; overflow: hidden; }
+  .card-bar > span { display: block; height: 100%; border-radius: 3px; background: #34d399; transition: width .3s, background-color .3s; }
+  .card-bar > span.cpu { background: #38bdf8; }
+  .card-bar > span.warn { background: #f59e0b; }
+  .card-bar > span.bad { background: #ef4444; }
   .spark-wrap { margin-top: 8px; }
-  .spark-svg { width: 100%; height: 26px; display: block; overflow: visible; }
-  .spark-meta { display: flex; justify-content: space-between; font-size: 10.5px; color: #64748b; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .spark-svg { width: 100%; height: 28px; display: block; overflow: visible; }
+  .spark-meta { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; color: #64748b; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .spark-ph { height: 42px; display: flex; align-items: flex-end; font-size: 11px; color: #64748b; }
 
-  .exp-box { background: #1e293b; border: 1px solid #334155; border-radius: 10px; margin-bottom: 14px; overflow: hidden; }
-  .exp-box summary { padding: 11px 15px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: #cbd5e1; user-select: none; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  /* Блок экспериментальных метрик */
+  .exp-box { background: #162033; border: 1px solid #23314a; border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+  .exp-box summary { padding: 11px 15px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: #cbd5e1; user-select: none; list-style: none; display: flex; justify-content: space-between; align-items: center; transition: background .15s, color .15s; }
   .exp-box summary::-webkit-details-marker { display: none; }
-  .exp-box summary:hover { color: #f8fafc; background: #26354d; }
-  .exp-box summary .exp-tag { font-size: 11px; font-weight: 500; color: #94a3b8; }
-  .exp-box[open] summary { border-bottom: 1px solid #334155; }
-  .exp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; padding: 12px; }
-  .exp-item { background: #0f172a; border: 1px solid #26354d; border-radius: 8px; padding: 11px 13px; }
-  .exp-hdr { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.3px; }
-  .exp-val { font-size: 16px; font-weight: 600; color: #f1f5f9; margin-top: 5px; font-variant-numeric: tabular-nums; }
-  .exp-sub { font-size: 12px; color: #94a3b8; margin-top: 4px; line-height: 1.4; }
-  .exp-dual { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; font-size: 12.5px; }
+  .exp-box summary:hover { color: #f8fafc; background: #1c2a42; }
+  .exp-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: #94a3b8; }
+  .exp-chevron { width: 14px; height: 14px; transition: transform .2s ease; }
+  .exp-box[open] .exp-chevron { transform: rotate(180deg); }
+  .exp-box[open] summary { border-bottom: 1px solid #23314a; }
+  .exp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 12px; }
+  .exp-item { background: #0f172a; border: 1px solid #1e2d45; border-radius: 9px; padding: 12px 13px; display: flex; flex-direction: column; }
+  .exp-hdr { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.35px; }
+  .exp-val { font-size: 16px; font-weight: 600; color: #f1f5f9; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .exp-sub { font-size: 11.5px; color: #94a3b8; margin-top: auto; padding-top: 7px; line-height: 1.4; }
+  .exp-dual { display: flex; flex-direction: column; gap: 7px; margin-top: 7px; font-size: 12px; }
   .exp-row { display: flex; justify-content: space-between; gap: 8px; color: #cbd5e1; }
   .exp-row b { color: #f8fafc; font-variant-numeric: tabular-nums; }
 
   .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-  .tab { background: #1e293b; color: #94a3b8; border: 1px solid #334155; padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; }
-  .tab.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
-  .search { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 7px 12px; border-radius: 8px; font-size: 13px; width: 240px; outline: none; }
+  .tab { background: #162033; color: #94a3b8; border: 1px solid #293852; padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all .15s; }
+  .tab:hover { color: #e2e8f0; border-color: #3b4f73; }
+  .tab.active { background: #38bdf8; color: #0b1120; border-color: #38bdf8; font-weight: 600; }
+  .search { background: #162033; color: #e2e8f0; border: 1px solid #293852; padding: 7px 12px; border-radius: 8px; font-size: 13px; width: 250px; outline: none; transition: border-color .15s; }
   .search:focus { border-color: #38bdf8; }
 
-  .table-wrap { overflow-x: auto; border-radius: 10px; background: #1e293b; -webkit-overflow-scrolling: touch; }
+  .table-wrap { overflow-x: auto; border-radius: 12px; background: #162033; border: 1px solid #23314a; -webkit-overflow-scrolling: touch; }
   table { width: 100%; border-collapse: collapse; min-width: 560px; }
-  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #334155; font-size: 14px; }
-  th { background: #0b1220; color: #94a3b8; font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
+  th, td { padding: 10px 13px; text-align: left; border-bottom: 1px solid #23314a; font-size: 13.5px; }
+  th { background: #0e1627; color: #94a3b8; font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; font-size: 12.5px; }
   th:hover, th.sorted { color: #f8fafc; }
   th .arrow { font-size: 10px; margin-left: 4px; color: #38bdf8; }
   tbody tr { cursor: pointer; transition: background .12s; }
-  tbody tr:hover { background: #26354d; }
+  tbody tr:hover { background: #1d2b44; }
   tr:last-child td { border-bottom: none; }
   .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .proc-name { font-weight: 600; color: #f1f5f9; overflow-wrap: anywhere; }
-  .proc-hint { display: inline-block; margin-left: 6px; font-size: 11px; color: #64748b; font-weight: 400; }
+  .proc-hint { display: inline-block; margin-left: 6px; font-size: 11px; color: #64748b; font-weight: 400; opacity: 0.75; }
+  tbody tr:hover .proc-hint { color: #38bdf8; opacity: 1; }
   .proc-pkg-mob { display: none; }
-  .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-family: monospace; font-size: 12px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
   .badge-ent { background: rgba(167, 139, 250, 0.15); color: #c4b5fd; }
-  .badge-sys { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
-  .bar-bg { width: 58px; height: 6px; background: #334155; border-radius: 3px; display: inline-block; vertical-align: middle; margin-left: 8px; }
+  .badge-sys { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
+  .bar-bg { width: 56px; height: 6px; background: #26344d; border-radius: 3px; display: inline-block; vertical-align: middle; margin-left: 8px; }
   .bar-fill { height: 100%; border-radius: 3px; background: #38bdf8; }
   .bar-mem { background: #34d399; }
 
-  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.74); z-index: 100; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(2px); }
   .modal-bg.open { display: flex; }
-  .modal { background: #1e293b; border: 1px solid #334155; border-radius: 12px; max-width: 440px; width: 100%; padding: 18px; box-shadow: 0 20px 40px rgba(0,0,0,0.45); }
+  .modal { background: #162033; border: 1px solid #293852; border-radius: 12px; max-width: 440px; width: 100%; padding: 18px; box-shadow: 0 20px 40px rgba(0,0,0,0.5); }
   .modal-hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
   .modal-title { font-size: 17px; font-weight: 700; color: #f8fafc; word-break: break-word; }
   .modal-close { background: none; border: none; color: #94a3b8; font-size: 22px; line-height: 1; cursor: pointer; padding: 0 4px; }
   .modal-close:hover { color: #f8fafc; }
   .modal-desc { font-size: 14px; line-height: 1.5; color: #cbd5e1; margin: 12px 0; }
-  .modal-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: #0f172a; border-radius: 8px; padding: 10px; font-size: 12px; }
+  .modal-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: #0b1120; border: 1px solid #23314a; border-radius: 8px; padding: 10px; font-size: 12px; }
   .modal-stats b { display: block; font-size: 14px; color: #38bdf8; margin-top: 2px; }
+
+  @media (max-width: 960px) {
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .exp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
 
   @media (max-width: 640px) {
     body { padding: 12px 10px; }
@@ -123,12 +137,13 @@
     .hdr-right { width: 100%; }
     .meta { width: 100%; }
     .btn-upd { flex: 1; text-align: center; padding: 0 10px; font-size: 12.5px; }
-    .cards { grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .card { padding: 10px 12px; }
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .card { padding: 10px 11px; min-height: 128px; }
     .card .val { font-size: 16px; }
     .card .sub { font-size: 11px; }
     .spark-svg { height: 22px; }
     .spark-meta { font-size: 10px; }
+    .spark-ph { height: 35px; font-size: 10.5px; }
     .exp-grid { grid-template-columns: 1fr; gap: 8px; padding: 10px; }
     .toolbar { flex-direction: column; align-items: stretch; }
     .tabs { width: 100%; }
@@ -177,34 +192,55 @@
       </div>
       <div class="val" id="tot-cpu">—</div>
       <div class="sub" id="sub-cpu">Entware: —</div>
-      <div class="card-bar"><span id="bar-cpu" style="width:0%"></span></div>
-      <div class="spark-wrap" id="spark-cpu-wrap" style="display:none">
-        <svg class="spark-svg" id="spark-cpu" viewBox="0 0 120 26" preserveAspectRatio="none"></svg>
-        <div class="spark-meta"><span>История CPU</span><span id="spark-cpu-mm">—</span></div>
+      <div class="card-foot">
+        <div class="card-bar"><span class="cpu" id="bar-cpu" style="width:0%"></span></div>
+        <div class="spark-wrap" id="spark-cpu-wrap" style="display:none">
+          <svg class="spark-svg" id="spark-cpu" viewBox="0 0 120 28" preserveAspectRatio="none"></svg>
+          <div class="spark-meta"><span>История CPU</span><span id="spark-cpu-mm">—</span></div>
+        </div>
+        <div class="spark-ph" id="spark-cpu-ph">Сбор истории...</div>
       </div>
     </div>
+
     <div class="card">
-      <div class="label">ОЗУ (Занято / Свободно)</div>
+      <div class="label"><span>ОЗУ (Занято / Свободно)</span></div>
       <div class="val ok" id="mem-used">—</div>
       <div class="sub" id="mem-sub">Всего: — • Entware: —</div>
-      <div class="card-bar"><span class="mem" id="bar-mem" style="width:0%"></span></div>
-      <div class="spark-wrap" id="spark-mem-wrap" style="display:none">
-        <svg class="spark-svg" id="spark-mem" viewBox="0 0 120 26" preserveAspectRatio="none"></svg>
-        <div class="spark-meta"><span>История ОЗУ</span><span id="spark-mem-mm">—</span></div>
+      <div class="card-foot">
+        <div class="card-bar"><span id="bar-mem" style="width:0%"></span></div>
+        <div class="spark-wrap" id="spark-mem-wrap" style="display:none">
+          <svg class="spark-svg" id="spark-mem" viewBox="0 0 120 28" preserveAspectRatio="none"></svg>
+          <div class="spark-meta"><span>История ОЗУ</span><span id="spark-mem-mm">—</span></div>
+        </div>
+        <div class="spark-ph" id="spark-mem-ph">Сбор истории...</div>
       </div>
     </div>
+
     <div class="card">
-      <div class="label">Swap</div>
+      <div class="label"><span>Swap</span></div>
       <div class="val" id="swap-val">—</div>
       <div class="sub" id="swap-sub">—</div>
+      <div class="card-foot">
+        <div class="card-bar"><span id="bar-swap" style="width:0%"></span></div>
+        <div class="spark-wrap" id="spark-swap-wrap" style="display:none">
+          <svg class="spark-svg" id="spark-swap" viewBox="0 0 120 28" preserveAspectRatio="none"></svg>
+          <div class="spark-meta"><span>История Swap</span><span id="spark-swap-mm">—</span></div>
+        </div>
+        <div class="spark-ph" id="spark-swap-ph">Сбор истории...</div>
+      </div>
     </div>
+
     <div class="card">
-      <div class="label">Процессов / Аптайм</div>
+      <div class="label"><span>Процессов / Аптайм</span></div>
       <div class="val" id="tot-procs">—</div>
       <div class="sub" id="uptime-sub">Аптайм: —</div>
-      <div class="spark-wrap" id="spark-temp-wrap" style="display:none">
-        <svg class="spark-svg" id="spark-temp" viewBox="0 0 120 26" preserveAspectRatio="none"></svg>
-        <div class="spark-meta"><span>Температура ЦП</span><span id="spark-temp-mm">—</span></div>
+      <div class="card-foot">
+        <div class="card-bar"><span id="bar-temp" style="width:0%"></span></div>
+        <div class="spark-wrap" id="spark-temp-wrap" style="display:none">
+          <svg class="spark-svg" id="spark-temp" viewBox="0 0 120 28" preserveAspectRatio="none"></svg>
+          <div class="spark-meta"><span>Температура ЦП</span><span id="spark-temp-mm">—</span></div>
+        </div>
+        <div class="spark-ph" id="spark-temp-ph">Сбор истории...</div>
       </div>
     </div>
   </div>
@@ -212,7 +248,10 @@
   <details class="exp-box" id="exp-box">
     <summary>
       <span>Экспериментальные метрики</span>
-      <span class="exp-tag" id="exp-tag">Раскрыть ▾</span>
+      <span class="exp-toggle">
+        <span id="exp-tag">Раскрыть</span>
+        <svg class="exp-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </span>
     </summary>
     <div class="exp-grid">
       <div class="exp-item">
@@ -239,7 +278,7 @@
           <span class="pill mute" id="ex-ct-st">—</span>
         </div>
         <div class="exp-val" id="ex-ct-val">—</div>
-        <div class="card-bar" id="ex-ct-bar-wrap"><span id="ex-ct-bar" style="width:0%"></span></div>
+        <div class="card-bar" id="ex-ct-bar-wrap" style="margin-top:8px"><span id="ex-ct-bar" style="width:0%"></span></div>
         <div class="exp-sub" id="ex-ct-sub">Одновременные NAT/TCP/UDP сессии</div>
       </div>
 
@@ -249,8 +288,8 @@
           <span class="pill mute" id="ex-usb-st">—</span>
         </div>
         <div class="exp-val" id="ex-usb-val">—</div>
-        <div class="exp-sub" id="ex-usb-sub">Датчик S.M.A.R.T. (HDD/SSD)</div>
         <button class="btn-sm" id="btn-install-smart" style="display:none" onclick="installSmartmontools()">Установить smartmontools</button>
+        <div class="exp-sub" id="ex-usb-sub">Датчик S.M.A.R.T. (HDD/SSD)</div>
       </div>
 
       <div class="exp-item">
@@ -270,11 +309,11 @@
         <div class="exp-dual">
           <div>
             <div class="exp-row"><span>USB (/opt):</span><b id="ex-opt-txt">—</b></div>
-            <div class="card-bar" style="margin-top:4px"><span class="mem" id="ex-opt-bar" style="width:0%"></span></div>
+            <div class="card-bar" style="margin-top:4px"><span id="ex-opt-bar" style="width:0%"></span></div>
           </div>
           <div>
             <div class="exp-row"><span>RAM (/tmp):</span><b id="ex-tmp-txt">—</b></div>
-            <div class="card-bar" style="margin-top:4px"><span class="mem" id="ex-tmp-bar" style="width:0%"></span></div>
+            <div class="card-bar" style="margin-top:4px"><span id="ex-tmp-bar" style="width:0%"></span></div>
           </div>
         </div>
         <div class="exp-sub" id="ex-oom-sub">Срабатываний OOM-киллера: —</div>
@@ -408,14 +447,15 @@ let timer = null;
 let inFlight = false;
 
 const SPARK_MAX = 60;
-let hist = { cpu: [], mem: [], temp: [] };
+let hist = { cpu: [], mem: [], swap: [], temp: [] };
 try {
   const saved = JSON.parse(sessionStorage.getItem('etop_hist') || 'null');
-  if (saved && Array.isArray(saved.cpu) && Array.isArray(saved.mem) && Array.isArray(saved.temp)) {
+  if (saved && typeof saved === 'object') {
     hist = {
-      cpu: saved.cpu.slice(-SPARK_MAX),
-      mem: saved.mem.slice(-SPARK_MAX),
-      temp: saved.temp.slice(-SPARK_MAX)
+      cpu:  Array.isArray(saved.cpu)  ? saved.cpu.slice(-SPARK_MAX)  : [],
+      mem:  Array.isArray(saved.mem)  ? saved.mem.slice(-SPARK_MAX)  : [],
+      swap: Array.isArray(saved.swap) ? saved.swap.slice(-SPARK_MAX) : [],
+      temp: Array.isArray(saved.temp) ? saved.temp.slice(-SPARK_MAX) : []
     };
   }
 } catch (e) {}
@@ -426,39 +466,76 @@ function pushHist(arr, val) {
   if (arr.length > SPARK_MAX) arr.shift();
 }
 
-function drawSpark(svgId, wrapId, mmId, arr, color, fillRgba, unit, fixedMin, fixedMax, decimals) {
-  const wrap = document.getElementById(wrapId);
-  const svg = document.getElementById(svgId);
+// Все мини-графики зелёные в норме с плавным переходом в янтарный и красный на пиках
+function drawSpark(key, arr, unit, lo, hi, warnVal, critVal, decimals, emptyText) {
+  const wrap = document.getElementById('spark-' + key + '-wrap');
+  const ph = document.getElementById('spark-' + key + '-ph');
+  const svg = document.getElementById('spark-' + key);
   if (!arr || arr.length < 2) {
     wrap.style.display = 'none';
+    ph.style.display = 'flex';
+    ph.textContent = emptyText || 'Сбор истории...';
     return;
   }
   wrap.style.display = 'block';
-  let minV = Math.min(...arr);
-  let maxV = Math.max(...arr);
-  const lo = fixedMin != null ? Math.min(fixedMin, minV) : Math.max(0, minV - 2);
-  const hi = fixedMax != null ? Math.max(fixedMax, maxV) : (maxV + 2);
-  const span = (hi - lo) > 0.001 ? (hi - lo) : 1;
-  const w = 120, h = 26, pad = 2;
+  ph.style.display = 'none';
+
+  const minV = Math.min(...arr);
+  const maxV = Math.max(...arr);
+  const scaleLo = Math.min(lo, minV);
+  const scaleHi = Math.max(hi, maxV);
+  const span = (scaleHi - scaleLo) > 0.001 ? (scaleHi - scaleLo) : 1;
+
+  const w = 120, h = 28, pad = 2;
   const pts = arr.map((v, i) => {
     const x = (i / (arr.length - 1)) * w;
-    const y = h - pad - ((v - lo) / span) * (h - pad * 2);
+    const y = h - pad - ((v - scaleLo) / span) * (h - pad * 2);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
+
+  // Вычисляем позиции порогов warn и crit по вертикали (0% снизу -> 100% сверху)
+  const pctOf = v => Math.max(0, Math.min(100, ((v - scaleLo) / span) * 100));
+  const pOk = Math.max(0, pctOf(warnVal) - 18).toFixed(1);
+  const pWarn = pctOf(warnVal).toFixed(1);
+  const pCrit = pctOf(critVal).toFixed(1);
+
+  const gs = 'sg-s-' + key;
+  const gf = 'sg-f-' + key;
   const polyPts = pts.join(' ');
   const areaPts = `0,${h} ${polyPts} ${w},${h}`;
-  svg.innerHTML = `<polygon points="${areaPts}" fill="${fillRgba}"/><polyline points="${polyPts}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`;
-  document.getElementById(mmId).textContent = `${minV.toFixed(decimals)}–${maxV.toFixed(decimals)}${unit}`;
+
+  svg.innerHTML =
+    `<defs>` +
+      `<linearGradient id="${gs}" gradientUnits="userSpaceOnUse" x1="0" y1="${h}" x2="0" y2="0">` +
+        `<stop offset="0%" stop-color="#34d399"/>` +
+        `<stop offset="${pOk}%" stop-color="#34d399"/>` +
+        `<stop offset="${pWarn}%" stop-color="#f59e0b"/>` +
+        `<stop offset="${pCrit}%" stop-color="#ef4444"/>` +
+        `<stop offset="100%" stop-color="#ef4444"/>` +
+      `</linearGradient>` +
+      `<linearGradient id="${gf}" gradientUnits="userSpaceOnUse" x1="0" y1="${h}" x2="0" y2="0">` +
+        `<stop offset="0%" stop-color="#34d399" stop-opacity="0.03"/>` +
+        `<stop offset="${pOk}%" stop-color="#34d399" stop-opacity="0.18"/>` +
+        `<stop offset="${pWarn}%" stop-color="#f59e0b" stop-opacity="0.24"/>` +
+        `<stop offset="${pCrit}%" stop-color="#ef4444" stop-opacity="0.32"/>` +
+        `<stop offset="100%" stop-color="#ef4444" stop-opacity="0.36"/>` +
+      `</linearGradient>` +
+    `</defs>` +
+    `<polygon points="${areaPts}" fill="url(#${gf})"/>` +
+    `<polyline points="${polyPts}" fill="none" stroke="url(#${gs})" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
+
+  document.getElementById('spark-' + key + '-mm').textContent =
+    `${minV.toFixed(decimals)}–${maxV.toFixed(decimals)}${unit}`;
 }
 
 const expBox = document.getElementById('exp-box');
 if (expOpen) expBox.open = true;
-document.getElementById('exp-tag').textContent = expOpen ? 'Свернуть ▴' : 'Раскрыть ▾';
+document.getElementById('exp-tag').textContent = expOpen ? 'Свернуть' : 'Раскрыть';
 
 expBox.addEventListener('toggle', () => {
   expOpen = expBox.open;
   localStorage.setItem('etop_exp_open', expOpen ? '1' : '0');
-  document.getElementById('exp-tag').textContent = expOpen ? 'Свернуть ▴' : 'Раскрыть ▾';
+  document.getElementById('exp-tag').textContent = expOpen ? 'Свернуть' : 'Раскрыть';
   if (expOpen) {
     clearTimeout(timer);
     poll(false);
@@ -755,11 +832,11 @@ function renderExp(e) {
 
   const optBar = document.getElementById('ex-opt-bar');
   optBar.style.width = Math.min(100, optPct) + '%';
-  optBar.className = optPct >= 90 ? 'bad' : optPct >= 80 ? 'warn' : 'mem';
+  optBar.className = optPct >= 90 ? 'bad' : optPct >= 80 ? 'warn' : '';
 
   const tmpBar = document.getElementById('ex-tmp-bar');
   tmpBar.style.width = Math.min(100, tmpPct) + '%';
-  tmpBar.className = tmpPct >= 85 ? 'bad' : tmpPct >= 70 ? 'warn' : 'mem';
+  tmpBar.className = tmpPct >= 85 ? 'bad' : tmpPct >= 70 ? 'warn' : '';
 
   document.getElementById('ex-oom-sub').textContent = oom > 0
     ? `Срабатываний OOM-киллера: ${oom} (нехватка ОЗУ!)`
@@ -775,46 +852,73 @@ function render(d) {
   const metric = d.mem_metric || '~PSS';
   document.getElementById('th-mem').textContent = metric;
 
+  // CPU
   const cpuUsed = d.cpu_used_pct != null ? d.cpu_used_pct : d.total.cpu;
   const cpuFree = d.cpu_free_pct != null ? d.cpu_free_pct : Math.max(0, 100 - cpuUsed);
   document.getElementById('tot-cpu').textContent = cpuUsed.toFixed(1) + '% / ' + cpuFree.toFixed(1) + '%';
   document.getElementById('sub-cpu').textContent = 'Entware: ' + d.entware.cpu.toFixed(1) + '%';
-  document.getElementById('bar-cpu').style.width = Math.min(100, cpuUsed) + '%';
+  const barCpu = document.getElementById('bar-cpu');
+  barCpu.style.width = Math.min(100, cpuUsed) + '%';
+  barCpu.className = cpuUsed >= 85 ? 'bad' : cpuUsed >= 65 ? 'warn' : '';
 
+  // Температура ЦП
   const tempPill = document.getElementById('cpu-temp');
+  const barTemp = document.getElementById('bar-temp');
   if (d.cpu_temp_c != null && !isNaN(d.cpu_temp_c)) {
     const t = Number(d.cpu_temp_c);
     tempPill.style.display = 'inline-block';
     tempPill.textContent = t.toFixed(1) + '°C';
     tempPill.className = 'pill' + (t >= 80 ? ' bad' : t >= 65 ? ' warn' : '');
+    const tPct = Math.max(0, Math.min(100, ((t - 30) / 60) * 100));
+    barTemp.style.width = tPct.toFixed(1) + '%';
+    barTemp.className = t >= 80 ? 'bad' : t >= 65 ? 'warn' : '';
   } else {
     tempPill.style.display = 'none';
+    barTemp.style.width = '0%';
+    barTemp.className = '';
   }
 
-  const memUsed = d.mem_used_mb != null ? d.mem_used_mb : (d.mem_total_mb - d.mem_avail_mb);
-  const usedPct = d.mem_total_mb > 0 ? (memUsed * 100 / d.mem_total_mb) : 0;
+  // ОЗУ
+  const memTotal = d.mem_total_mb || 512;
+  const memUsed = d.mem_used_mb != null ? d.mem_used_mb : (memTotal - d.mem_avail_mb);
+  const usedPct = memTotal > 0 ? (memUsed * 100 / memTotal) : 0;
   document.getElementById('mem-used').textContent = Math.round(memUsed) + ' / ' + Math.round(d.mem_avail_mb) + ' МБ';
-  document.getElementById('mem-sub').textContent = 'Всего: ' + Math.round(d.mem_total_mb) + ' МБ • Entware (' + metric + '): ' + d.entware.mem_mb.toFixed(0) + ' МБ';
-  document.getElementById('bar-mem').style.width = Math.min(100, usedPct) + '%';
+  document.getElementById('mem-sub').textContent = 'Всего: ' + Math.round(memTotal) + ' МБ • Ent: ' + d.entware.mem_mb.toFixed(0) + ' МБ';
+  const barMem = document.getElementById('bar-mem');
+  barMem.style.width = Math.min(100, usedPct) + '%';
+  barMem.className = usedPct >= 90 ? 'bad' : usedPct >= 78 ? 'warn' : '';
 
+  // Swap
+  const barSwap = document.getElementById('bar-swap');
   if (d.swap_total_mb > 0) {
     const swapPct = d.swap_used_mb * 100 / d.swap_total_mb;
     document.getElementById('swap-val').textContent = d.swap_used_mb.toFixed(1) + ' МБ';
     document.getElementById('swap-sub').textContent = 'из ' + Math.round(d.swap_total_mb) + ' МБ (' + swapPct.toFixed(1) + '%)';
+    barSwap.style.width = Math.min(100, swapPct) + '%';
+    barSwap.className = swapPct >= 80 ? 'bad' : swapPct >= 50 ? 'warn' : '';
   } else {
     document.getElementById('swap-val').textContent = 'Выкл';
     document.getElementById('swap-sub').textContent = 'Swap не подключён';
+    barSwap.style.width = '0%';
+    barSwap.className = '';
   }
 
+  // Процессы / Аптайм
   document.getElementById('tot-procs').textContent = d.total.procs + ' (Ent: ' + d.entware.procs + ')';
   document.getElementById('uptime-sub').textContent = 'Аптайм: ' + fmtUptime(d.uptime_sec || 0);
 
-  drawSpark('spark-cpu', 'spark-cpu-wrap', 'spark-cpu-mm', hist.cpu, '#38bdf8', 'rgba(56,189,248,0.16)', '%', 0, 100, 0);
-  drawSpark('spark-mem', 'spark-mem-wrap', 'spark-mem-mm', hist.mem, '#34d399', 'rgba(52,211,153,0.16)', ' МБ', 0, d.mem_total_mb || 512, 0);
-  if (d.cpu_temp_c != null && !isNaN(d.cpu_temp_c)) {
-    drawSpark('spark-temp', 'spark-temp-wrap', 'spark-temp-mm', hist.temp, '#fbbf24', 'rgba(251,191,36,0.15)', '°C', null, null, 1);
+  // Все 4 мини-графика — зелёные с переходом в красный на пиках
+  drawSpark('cpu', hist.cpu, '%', 0, 100, 65, 85, 0);
+  drawSpark('mem', hist.mem, ' МБ', 0, memTotal, memTotal * 0.78, memTotal * 0.90, 0);
+  if (d.swap_total_mb > 0) {
+    drawSpark('swap', hist.swap, ' МБ', 0, d.swap_total_mb, d.swap_total_mb * 0.50, d.swap_total_mb * 0.80, 1);
   } else {
-    document.getElementById('spark-temp-wrap').style.display = 'none';
+    drawSpark('swap', [], ' МБ', 0, 100, 50, 80, 1, 'Swap отключён');
+  }
+  if (d.cpu_temp_c != null && !isNaN(d.cpu_temp_c)) {
+    drawSpark('temp', hist.temp, '°C', 35, 85, 68, 80, 1);
+  } else {
+    drawSpark('temp', [], '°C', 35, 85, 68, 80, 1, 'Нет датчика ЦП');
   }
 
   if (d.exp) renderExp(d.exp);
@@ -867,11 +971,13 @@ async function poll(forceExp) {
       const mUsed = data.mem_used_mb != null ? data.mem_used_mb : (data.mem_total_mb - data.mem_avail_mb);
       pushHist(hist.cpu, cUsed);
       pushHist(hist.mem, mUsed);
+      if (data.swap_total_mb > 0) pushHist(hist.swap, data.swap_used_mb || 0);
       if (data.cpu_temp_c != null && !isNaN(data.cpu_temp_c)) pushHist(hist.temp, data.cpu_temp_c);
       try { sessionStorage.setItem('etop_hist', JSON.stringify(hist)); } catch (e) {}
       render(data);
+    } else {
+      document.getElementById('status').textContent = 'HTTP ошибка: ' + r.status;
     }
-    else document.getElementById('status').textContent = 'HTTP ошибка: ' + r.status;
   } catch (e) {
     document.getElementById('status').textContent = 'Ошибка соединения...';
   } finally {
