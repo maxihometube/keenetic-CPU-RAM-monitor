@@ -4,6 +4,7 @@ set -e
 REPO="maxihometube/keenetic-CPU-RAM-monitor"
 BRANCH="main"
 BASE_URL="https://raw.githubusercontent.com/${REPO}/${BRANCH}"
+TS=$(date +%s)
 
 WWW_DIR="/opt/share/www/entware-top"
 CONF_FILE="/opt/etc/lighttpd/entware-top.conf"
@@ -12,7 +13,7 @@ INIT_FILE="/opt/etc/init.d/S99entware-top-web"
 if [ "$1" = "uninstall" ]; then
     echo "Удаление Keenetic CPU/RAM Monitor..."
     [ -x "$INIT_FILE" ] && "$INIT_FILE" stop || true
-    rm -rf "$WWW_DIR" "$CONF_FILE" "$INIT_FILE" /tmp/entware_pkg_map /tmp/.etop_prev
+    rm -rf "$WWW_DIR" "$CONF_FILE" "$INIT_FILE" /tmp/entware_pkg_map /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp
     echo "Готово."
     exit 0
 fi
@@ -26,19 +27,19 @@ fi
 echo "==> Загрузка файлов из GitHub (${REPO})..."
 mkdir -p "${WWW_DIR}/cgi-bin" /opt/etc/lighttpd /opt/etc/init.d
 
-curl -fsSL "${BASE_URL}/www/index.html" -o "${WWW_DIR}/index.html"
-curl -fsSL "${BASE_URL}/www/cgi-bin/stats" -o "${WWW_DIR}/cgi-bin/stats"
-curl -fsSL "${BASE_URL}/www/cgi-bin/update" -o "${WWW_DIR}/cgi-bin/update"
-curl -fsSL "${BASE_URL}/init.d/S99entware-top-web" -o "${INIT_FILE}"
+curl -fsSL "${BASE_URL}/www/index.html?t=${TS}" -o "${WWW_DIR}/index.html"
+curl -fsSL "${BASE_URL}/www/cgi-bin/stats?t=${TS}" -o "${WWW_DIR}/cgi-bin/stats"
+curl -fsSL "${BASE_URL}/www/cgi-bin/update?t=${TS}" -o "${WWW_DIR}/cgi-bin/update"
+curl -fsSL "${BASE_URL}/init.d/S99entware-top-web?t=${TS}" -o "${INIT_FILE}"
 
 if [ ! -f "$CONF_FILE" ]; then
-    curl -fsSL "${BASE_URL}/config/entware-top.conf" -o "${CONF_FILE}"
+    curl -fsSL "${BASE_URL}/config/entware-top.conf?t=${TS}" -o "${CONF_FILE}"
 else
     echo "==> Конфиг ${CONF_FILE} уже существует — порт сохранён без изменений."
 fi
 
 chmod +x "${WWW_DIR}/cgi-bin/stats" "${WWW_DIR}/cgi-bin/update" "$INIT_FILE"
-rm -f /tmp/.etop_prev
+rm -f /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp
 
 echo "==> Запуск сервиса..."
 "$INIT_FILE" restart

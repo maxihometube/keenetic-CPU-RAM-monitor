@@ -3,32 +3,71 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Keenetic Monitor v0.0.3</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<title>Keenetic Monitor v0.0.4</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M8 36h10l6-16 8 28 7-18 5 6h12' fill='none' stroke='%2338bdf8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='52' cy='16' r='5' fill='%2334d399'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 18px; }
   .wrap { max-width: 1060px; margin: 0 auto; }
-  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
-  h1 { font-size: 20px; margin: 0; color: #f8fafc; display: flex; align-items: center; gap: 8px; }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+  h1 { font-size: 20px; margin: 0; color: #f8fafc; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .ver { font-size: 11px; font-weight: 600; background: #1e293b; color: #38bdf8; border: 1px solid #334155; padding: 2px 7px; border-radius: 6px; }
   .hdr-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .meta { font-size: 13px; color: #94a3b8; }
+  .meta { font-size: 12.5px; color: #94a3b8; }
   .ctrl { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 6px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; outline: none; }
   .ctrl:hover { border-color: #38bdf8; }
   .btn-upd { background: #1e293b; color: #38bdf8; border: 1px solid #334155; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; transition: background .15s; }
   .btn-upd:hover { background: #26354d; border-color: #38bdf8; }
   .btn-upd:disabled { opacity: 0.6; cursor: wait; }
 
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .upd-bar { display: none; background: #1e293b; border: 1px solid #334155; border-left: 3px solid #38bdf8; border-radius: 10px; padding: 11px 14px; margin-bottom: 14px; font-size: 13.5px; }
+  .upd-bar.open { display: block; }
+  .upd-bar.ok { border-left-color: #34d399; }
+  .upd-bar.err { border-left-color: #f87171; }
+  .upd-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .upd-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .btn-primary { background: #38bdf8; color: #0f172a; border: none; padding: 6px 12px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .btn-primary:hover { background: #7dd3fc; }
+  .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+  .btn-ghost { background: transparent; color: #94a3b8; border: 1px solid #334155; padding: 5px 10px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
+  .btn-ghost:hover { color: #f8fafc; border-color: #64748b; }
+  .upd-details { margin-top: 8px; border-top: 1px solid #334155; padding-top: 8px; }
+  .upd-details summary { cursor: pointer; color: #38bdf8; font-size: 13px; user-select: none; }
+  .upd-notes { margin: 6px 0 0; color: #cbd5e1; font-size: 12.5px; line-height: 1.5; white-space: pre-line; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-bottom: 14px; }
   .card { background: #1e293b; border-radius: 10px; padding: 13px 15px; }
-  .card .label { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; }
+  .card .label { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .pill { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 5px; background: rgba(52, 211, 153, 0.14); color: #34d399; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+  .pill.warn { background: rgba(251, 191, 36, 0.16); color: #fbbf24; }
+  .pill.bad { background: rgba(248, 113, 113, 0.18); color: #f87171; }
+  .pill.mute { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
   .card .val { font-size: 19px; font-weight: 600; margin-top: 4px; color: #38bdf8; }
   .card .val.ok { color: #34d399; }
   .card .sub { font-size: 12px; color: #94a3b8; margin-top: 4px; line-height: 1.4; }
   .card-bar { height: 5px; background: #334155; border-radius: 3px; margin-top: 8px; overflow: hidden; }
   .card-bar > span { display: block; height: 100%; border-radius: 3px; background: #38bdf8; transition: width .3s; }
   .card-bar > span.mem { background: #34d399; }
+  .card-bar > span.warn { background: #fbbf24; }
+  .card-bar > span.bad { background: #f87171; }
+
+  /* Раскрывающийся блок экспериментальных метрик */
+  .exp-box { background: #1e293b; border: 1px solid #334155; border-radius: 10px; margin-bottom: 14px; overflow: hidden; }
+  .exp-box summary { padding: 11px 15px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: #cbd5e1; user-select: none; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  .exp-box summary::-webkit-details-marker { display: none; }
+  .exp-box summary:hover { color: #f8fafc; background: #26354d; }
+  .exp-box summary .exp-tag { font-size: 11px; font-weight: 500; color: #94a3b8; }
+  .exp-box[open] summary { border-bottom: 1px solid #334155; }
+  .exp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; padding: 12px; }
+  .exp-item { background: #0f172a; border: 1px solid #26354d; border-radius: 8px; padding: 11px 13px; }
+  .exp-hdr { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.3px; }
+  .exp-val { font-size: 16px; font-weight: 600; color: #f1f5f9; margin-top: 5px; font-variant-numeric: tabular-nums; }
+  .exp-sub { font-size: 12px; color: #94a3b8; margin-top: 4px; line-height: 1.4; }
+  .exp-dual { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; font-size: 12.5px; }
+  .exp-row { display: flex; justify-content: space-between; gap: 8px; color: #cbd5e1; }
+  .exp-row b { color: #f8fafc; font-variant-numeric: tabular-nums; }
 
   .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -71,10 +110,13 @@
   @media (max-width: 640px) {
     body { padding: 12px 10px; }
     h1 { font-size: 18px; }
+    .hdr-right { width: 100%; }
+    .btn-upd { flex: 1; text-align: center; padding: 7px 10px; font-size: 12.5px; }
     .cards { grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .card { padding: 10px 12px; }
     .card .val { font-size: 16px; }
     .card .sub { font-size: 11px; }
+    .exp-grid { grid-template-columns: 1fr; gap: 8px; padding: 10px; }
     .toolbar { flex-direction: column; align-items: stretch; }
     .tabs { width: 100%; }
     .tab { flex: 1; text-align: center; padding: 9px 6px; }
@@ -93,7 +135,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Keenetic Monitor <span class="ver">v0.0.3</span></h1>
+    <h1>Keenetic Monitor <span class="ver">v0.0.4</span></h1>
     <div class="hdr-right">
       <div class="meta" id="status">Загрузка...</div>
       <select class="ctrl" id="interval-sel" onchange="setIntervalMs(this.value)" title="Интервал опроса">
@@ -102,13 +144,18 @@
         <option value="10000">10 сек</option>
         <option value="0">Пауза</option>
       </select>
-      <button class="btn-upd" id="btn-upd" onclick="checkAndUpdate()">↻ Обновить</button>
+      <button class="btn-upd" id="btn-upd" onclick="checkUpdates()">Проверить обновления монитора</button>
     </div>
   </header>
 
+  <div class="upd-bar" id="upd-bar"></div>
+
   <div class="cards">
     <div class="card">
-      <div class="label">CPU (Занято / Свободно)</div>
+      <div class="label">
+        <span>CPU (Занято / Свободно)</span>
+        <span class="pill" id="cpu-temp" style="display:none">—°C</span>
+      </div>
       <div class="val" id="tot-cpu">—</div>
       <div class="sub" id="sub-cpu">Entware: —</div>
       <div class="card-bar"><span id="bar-cpu" style="width:0%"></span></div>
@@ -130,6 +177,78 @@
       <div class="sub" id="uptime-sub">Аптайм: —</div>
     </div>
   </div>
+
+  <details class="exp-box" id="exp-box">
+    <summary>
+      <span>Экспериментальные метрики</span>
+      <span class="exp-tag" id="exp-tag">Раскрыть ▾</span>
+    </summary>
+    <div class="exp-grid">
+      <div class="exp-item">
+        <div class="exp-hdr">
+          <span>Температура радиомодулей Wi-Fi</span>
+          <span class="pill mute" id="ex-wifi-st">—</span>
+        </div>
+        <div class="exp-val" id="ex-wifi-val">Загрузка...</div>
+        <div class="exp-sub" id="ex-wifi-sub">Диапазоны 2.4 ГГц и 5 ГГц (норма до 75°C)</div>
+      </div>
+
+      <div class="exp-item">
+        <div class="exp-hdr">
+          <span>Очередь процессов (Load Average)</span>
+          <span class="pill mute" id="ex-la-st">—</span>
+        </div>
+        <div class="exp-val" id="ex-la-val">—</div>
+        <div class="exp-sub" id="ex-la-sub">За 1 / 5 / 15 мин</div>
+      </div>
+
+      <div class="exp-item">
+        <div class="exp-hdr">
+          <span>Сетевые соединения (Conntrack)</span>
+          <span class="pill mute" id="ex-ct-st">—</span>
+        </div>
+        <div class="exp-val" id="ex-ct-val">—</div>
+        <div class="card-bar"><span id="ex-ct-bar" style="width:0%"></span></div>
+        <div class="exp-sub" id="ex-ct-sub">Одновременные NAT/TCP/UDP сессии</div>
+      </div>
+
+      <div class="exp-item">
+        <div class="exp-hdr">
+          <span>Температура USB-накопителя</span>
+          <span class="pill mute" id="ex-usb-st">—</span>
+        </div>
+        <div class="exp-val" id="ex-usb-val">—</div>
+        <div class="exp-sub" id="ex-usb-sub">Датчик S.M.A.R.T. (HDD/SSD)</div>
+      </div>
+
+      <div class="exp-item">
+        <div class="exp-hdr">
+          <span>Задержки записи и ошибки USB</span>
+          <span class="pill mute" id="ex-io-st">—</span>
+        </div>
+        <div class="exp-val" id="ex-io-val">—</div>
+        <div class="exp-sub" id="ex-io-sub">I/O Wait процессора и ошибки ядра в dmesg</div>
+      </div>
+
+      <div class="exp-item">
+        <div class="exp-hdr">
+          <span>Переполнение USB и RAM</span>
+          <span class="pill mute" id="ex-ovf-st">—</span>
+        </div>
+        <div class="exp-dual">
+          <div>
+            <div class="exp-row"><span>USB (/opt):</span><b id="ex-opt-txt">—</b></div>
+            <div class="card-bar" style="margin-top:4px"><span class="mem" id="ex-opt-bar" style="width:0%"></span></div>
+          </div>
+          <div>
+            <div class="exp-row"><span>RAM (/tmp):</span><b id="ex-tmp-txt">—</b></div>
+            <div class="card-bar" style="margin-top:4px"><span class="mem" id="ex-tmp-bar" style="width:0%"></span></div>
+          </div>
+        </div>
+        <div class="exp-sub" id="ex-oom-sub">Срабатываний OOM-киллера: —</div>
+      </div>
+    </div>
+  </details>
 
   <div class="toolbar">
     <div class="tabs">
@@ -206,6 +325,12 @@ const PROC_INFO = {
   writeback: "Поток ядра Linux, сбрасывающий кешированные данные из ОЗУ на накопитель."
 };
 
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
 function getProcDescription(a) {
   const base = a.name.split(' ')[0];
   if (a.name.startsWith('python3 (')) {
@@ -242,9 +367,26 @@ if (!VALID_SRCS.includes(filterSrc)) filterSrc = 'all';
 let pollMs = parseInt(localStorage.getItem('etop_interval'), 10);
 if (!VALID_INTS.includes(pollMs)) pollMs = 5000;
 
+let expOpen = localStorage.getItem('etop_exp_open') === '1';
+
 let lastData = null;
 let currentList = [];
 let timer = null;
+let inFlight = false;
+
+const expBox = document.getElementById('exp-box');
+if (expOpen) expBox.open = true;
+document.getElementById('exp-tag').textContent = expOpen ? 'Свернуть ▴' : 'Раскрыть ▾';
+
+expBox.addEventListener('toggle', () => {
+  expOpen = expBox.open;
+  localStorage.setItem('etop_exp_open', expOpen ? '1' : '0');
+  document.getElementById('exp-tag').textContent = expOpen ? 'Свернуть ▴' : 'Раскрыть ▾';
+  if (expOpen) {
+    clearTimeout(timer);
+    poll();
+  }
+});
 
 function updateUIState() {
   document.querySelectorAll('.tab').forEach(b => {
@@ -292,14 +434,26 @@ function fmtUptime(sec) {
   const m = Math.floor((sec % 3600) / 60);
   if (d > 0) return `${d}д ${h}ч ${m}м`;
   if (h > 0) return `${h}ч ${m}м`;
-  return `${m}м ${sec % 60}с`;
+  if (m > 0) return `${m}м ${sec % 60}с`;
+  return `${sec}с`;
+}
+
+function fmtSize(mb) {
+  if (mb >= 1024) return (mb / 1024).toFixed(1) + ' ГБ';
+  return Math.round(mb) + ' МБ';
+}
+
+function setPill(id, text, cls) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = 'pill' + (cls ? ' ' + cls : '');
 }
 
 function openModal(idx) {
   const a = currentList[idx];
   if (!a) return;
   document.getElementById('m-title').textContent = a.name;
-  document.getElementById('m-badge').innerHTML = `<span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${a.pkg}</span>`;
+  document.getElementById('m-badge').innerHTML = `<span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${esc(a.pkg)}</span>`;
   document.getElementById('m-desc').textContent = getProcDescription(a);
   document.getElementById('m-procs').textContent = a.procs;
   document.getElementById('m-cpu').textContent = a.cpu.toFixed(1) + '%';
@@ -314,49 +468,179 @@ function closeModal() {
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
-async function checkAndUpdate() {
+function hideUpdBar() {
+  const bar = document.getElementById('upd-bar');
+  bar.className = 'upd-bar';
+  bar.innerHTML = '';
+}
+
+async function checkUpdates() {
   const btn = document.getElementById('btn-upd');
+  const bar = document.getElementById('upd-bar');
   btn.disabled = true;
   btn.textContent = 'Проверка...';
   try {
-    const r = await fetch('/cgi-bin/update');
+    const r = await fetch('/cgi-bin/update?t=' + Date.now(), { cache: 'no-store' });
     const info = await r.json();
     if (!info.ok) {
-      alert('Ошибка проверки: ' + (info.error || 'неизвестная ошибка'));
-      btn.disabled = false;
-      btn.textContent = '↻ Обновить';
-      return;
-    }
-
-    let msg;
-    if (info.update_available) {
-      msg = `Доступна новая версия v${info.remote_ver} (у вас установлена v${info.local_ver}).\n\nОбновить монитор сейчас?`;
+      bar.className = 'upd-bar open err';
+      bar.innerHTML = `<div class="upd-top"><span>Ошибка проверки: ${esc(info.error || 'неизвестная ошибка')}</span><button class="btn-ghost" onclick="hideUpdBar()">Скрыть</button></div>`;
+    } else if (info.update_available) {
+      const notes = info.changelog ? info.changelog : 'Обновление файлов монитора с GitHub.';
+      bar.className = 'upd-bar open';
+      bar.innerHTML = `
+        <div class="upd-top">
+          <span>Доступно обновление <b>v${esc(info.remote_ver)}</b> (установлена v${esc(info.local_ver)})</span>
+          <div class="upd-actions">
+            <button class="btn-primary" id="btn-install-upd" onclick="installUpdate()">Установить</button>
+            <button class="btn-ghost" onclick="hideUpdBar()">Позже</button>
+          </div>
+        </div>
+        <details class="upd-details">
+          <summary>Что нового в v${esc(info.remote_ver)}</summary>
+          <div class="upd-notes">${esc(notes)}</div>
+        </details>`;
     } else {
-      msg = `У вас установлена актуальная версия v${info.local_ver}. Новых версий на GitHub нет.\n\nПереустановить файлы с GitHub принудительно?`;
-    }
-
-    if (!confirm(msg)) {
-      btn.disabled = false;
-      btn.textContent = '↻ Обновить';
-      return;
-    }
-
-    btn.textContent = 'Обновление...';
-    const r2 = await fetch('/cgi-bin/update', { method: 'POST' });
-    const res = await r2.json();
-    if (res.ok) {
-      btn.textContent = 'Готово!';
-      setTimeout(() => location.reload(), 500);
-    } else {
-      alert('Ошибка обновления: ' + (res.error || 'неизвестная ошибка'));
-      btn.disabled = false;
-      btn.textContent = '↻ Обновить';
+      bar.className = 'upd-bar open ok';
+      bar.innerHTML = `
+        <div class="upd-top">
+          <span>Установлена актуальная версия <b>v${esc(info.local_ver)}</b>. Новых версий нет.</span>
+          <div class="upd-actions">
+            <button class="btn-ghost" id="btn-install-upd" onclick="installUpdate()">Переустановить</button>
+            <button class="btn-ghost" onclick="hideUpdBar()">Скрыть</button>
+          </div>
+        </div>`;
     }
   } catch (e) {
-    alert('Не удалось связаться с /cgi-bin/update');
+    bar.className = 'upd-bar open err';
+    bar.innerHTML = `<div class="upd-top"><span>Не удалось связаться с /cgi-bin/update</span><button class="btn-ghost" onclick="hideUpdBar()">Скрыть</button></div>`;
+  } finally {
     btn.disabled = false;
-    btn.textContent = '↻ Обновить';
+    btn.textContent = 'Проверить обновления монитора';
   }
+}
+
+async function installUpdate() {
+  const ibtn = document.getElementById('btn-install-upd');
+  const bar = document.getElementById('upd-bar');
+  if (ibtn) { ibtn.disabled = true; ibtn.textContent = 'Установка...'; }
+  try {
+    const r = await fetch('/cgi-bin/update?t=' + Date.now(), { method: 'POST', cache: 'no-store' });
+    const res = await r.json();
+    if (res.ok) {
+      if (ibtn) ibtn.textContent = 'Готово!';
+      setTimeout(() => {
+        window.location.replace(window.location.pathname + '?v=' + Date.now());
+      }, 450);
+    } else {
+      bar.className = 'upd-bar open err';
+      bar.innerHTML = `<div class="upd-top"><span>Ошибка обновления: ${esc(res.error || 'неизвестная ошибка')}</span><button class="btn-ghost" onclick="hideUpdBar()">Скрыть</button></div>`;
+    }
+  } catch (e) {
+    bar.className = 'upd-bar open err';
+    bar.innerHTML = `<div class="upd-top"><span>Сбой при установке обновления</span><button class="btn-ghost" onclick="hideUpdBar()">Скрыть</button></div>`;
+  }
+}
+
+function renderExp(e) {
+  if (!e) return;
+
+  // 1. Температура Wi-Fi
+  const w24 = e.wifi24_c, w5 = e.wifi5_c;
+  if (w24 == null && w5 == null) {
+    document.getElementById('ex-wifi-val').textContent = 'Нет данных';
+    setPill('ex-wifi-st', 'Нет датчика', 'mute');
+  } else {
+    const parts = [];
+    if (w24 != null) parts.push(`2.4 ГГц: ${w24}°C`);
+    if (w5 != null) parts.push(`5 ГГц: ${w5}°C`);
+    document.getElementById('ex-wifi-val').textContent = parts.join(' • ');
+    const maxW = Math.max(w24 || 0, w5 || 0);
+    if (maxW >= 80) setPill('ex-wifi-st', 'Горячо', 'bad');
+    else if (maxW >= 70) setPill('ex-wifi-st', 'Тепло', 'warn');
+    else setPill('ex-wifi-st', 'Норма', '');
+  }
+
+  // 2. Load Average
+  const cores = e.cores || 1;
+  const la1 = Number(e.la1 || 0);
+  document.getElementById('ex-la-val').textContent = `${la1.toFixed(2)} / ${Number(e.la5 || 0).toFixed(2)} / ${Number(e.la15 || 0).toFixed(2)}`;
+  document.getElementById('ex-la-sub').textContent = `1 / 5 / 15 мин • Ядер: ${cores} (норма до ${cores}.0)`;
+  if (la1 > cores * 1.2) setPill('ex-la-st', 'Перегрузка', 'bad');
+  else if (la1 > cores * 0.8) setPill('ex-la-st', 'Нагрузка', 'warn');
+  else setPill('ex-la-st', 'Норма', '');
+
+  // 3. Conntrack
+  if (e.ct_cnt != null && e.ct_max != null && e.ct_max > 0) {
+    const pct = (e.ct_cnt * 100) / e.ct_max;
+    document.getElementById('ex-ct-val').textContent = `${e.ct_cnt} / ${e.ct_max} (${pct.toFixed(1)}%)`;
+    const bar = document.getElementById('ex-ct-bar');
+    bar.style.width = Math.min(100, pct) + '%';
+    bar.className = pct >= 85 ? 'bad' : pct >= 65 ? 'warn' : '';
+    if (pct >= 85) setPill('ex-ct-st', 'Критично', 'bad');
+    else if (pct >= 65) setPill('ex-ct-st', 'Высоко', 'warn');
+    else setPill('ex-ct-st', 'Норма', '');
+  } else {
+    document.getElementById('ex-ct-val').textContent = 'Недоступно';
+    document.getElementById('ex-ct-bar').style.width = '0%';
+    setPill('ex-ct-st', 'Нет данных', 'mute');
+  }
+
+  // 4. Температура USB
+  if (e.usb_temp_c != null) {
+    const ut = Number(e.usb_temp_c);
+    document.getElementById('ex-usb-val').textContent = ut + '°C';
+    document.getElementById('ex-usb-sub').textContent = 'Данные S.M.A.R.T. (норма до 50°C)';
+    if (ut >= 55) setPill('ex-usb-st', 'Горячо', 'bad');
+    else if (ut >= 45) setPill('ex-usb-st', 'Тепло', 'warn');
+    else setPill('ex-usb-st', 'Норма', '');
+  } else {
+    document.getElementById('ex-usb-val').textContent = 'Нет датчика';
+    document.getElementById('ex-usb-sub').textContent = e.usb_temp_src === 'no_smartctl'
+      ? 'Установите smartmontools (для HDD/SSD; обычные флешки без датчика)'
+      : 'Накопитель не отдаёт температуру по S.M.A.R.T. (обычно у USB-флешек)';
+    setPill('ex-usb-st', 'Нет S.M.A.R.T.', 'mute');
+  }
+
+  // 5. Задержки записи и ошибки USB
+  const iow = Number(e.iowait_pct || 0);
+  const ioErr = Number(e.usb_io_err || 0);
+  document.getElementById('ex-io-val').textContent = `I/O Wait: ${iow.toFixed(1)}% • Ошибок: ${ioErr}`;
+  if (ioErr > 0) {
+    setPill('ex-io-st', 'Ошибки диска', 'bad');
+    document.getElementById('ex-io-sub').textContent = 'В dmesg найдены ошибки чтения/записи USB — проверьте флешку!';
+  } else if (iow >= 15) {
+    setPill('ex-io-st', 'Задержки', 'warn');
+    document.getElementById('ex-io-sub').textContent = 'Процессор ждёт ответа накопителя (активная запись/Swap)';
+  } else {
+    setPill('ex-io-st', 'Норма', '');
+    document.getElementById('ex-io-sub').textContent = 'Задержек записи и ошибок ввода-вывода в dmesg нет';
+  }
+
+  // 6. Переполнение USB (/opt) и RAM (/tmp + OOM)
+  const optPct = Number(e.opt_pct || 0);
+  const tmpPct = Number(e.tmp_pct || 0);
+  const oom = Number(e.oom_cnt || 0);
+  document.getElementById('ex-opt-txt').textContent = e.opt_tot_mb > 0
+    ? `${fmtSize(e.opt_used_mb)} / ${fmtSize(e.opt_tot_mb)} (${optPct}%)` : '—';
+  document.getElementById('ex-tmp-txt').textContent = e.tmp_tot_mb > 0
+    ? `${fmtSize(e.tmp_used_mb)} / ${fmtSize(e.tmp_tot_mb)} (${tmpPct}%)` : '—';
+
+  const optBar = document.getElementById('ex-opt-bar');
+  optBar.style.width = Math.min(100, optPct) + '%';
+  optBar.className = optPct >= 90 ? 'bad' : optPct >= 80 ? 'warn' : 'mem';
+
+  const tmpBar = document.getElementById('ex-tmp-bar');
+  tmpBar.style.width = Math.min(100, tmpPct) + '%';
+  tmpBar.className = tmpPct >= 85 ? 'bad' : tmpPct >= 70 ? 'warn' : 'mem';
+
+  document.getElementById('ex-oom-sub').textContent = oom > 0
+    ? `Срабатываний OOM-киллера: ${oom} (нехватка ОЗУ!)`
+    : 'Срабатываний OOM-киллера: 0 (переполнений ОЗУ не было)';
+
+  if (oom > 0 || optPct >= 90 || tmpPct >= 85) setPill('ex-ovf-st', 'Внимание', 'bad');
+  else if (optPct >= 80 || tmpPct >= 70) setPill('ex-ovf-st', 'Мало места', 'warn');
+  else setPill('ex-ovf-st', 'Норма', '');
 }
 
 function render(d) {
@@ -369,6 +653,16 @@ function render(d) {
   document.getElementById('tot-cpu').textContent = cpuUsed.toFixed(1) + '% / ' + cpuFree.toFixed(1) + '%';
   document.getElementById('sub-cpu').textContent = 'Entware: ' + d.entware.cpu.toFixed(1) + '%';
   document.getElementById('bar-cpu').style.width = Math.min(100, cpuUsed) + '%';
+
+  const tempPill = document.getElementById('cpu-temp');
+  if (d.cpu_temp_c != null && !isNaN(d.cpu_temp_c)) {
+    const t = Number(d.cpu_temp_c);
+    tempPill.style.display = 'inline-block';
+    tempPill.textContent = t.toFixed(1) + '°C';
+    tempPill.className = 'pill' + (t >= 80 ? ' bad' : t >= 65 ? ' warn' : '');
+  } else {
+    tempPill.style.display = 'none';
+  }
 
   const memUsed = d.mem_used_mb != null ? d.mem_used_mb : (d.mem_total_mb - d.mem_avail_mb);
   const usedPct = d.mem_total_mb > 0 ? (memUsed * 100 / d.mem_total_mb) : 0;
@@ -388,6 +682,8 @@ function render(d) {
   document.getElementById('tot-procs').textContent = d.total.procs + ' (Ent: ' + d.entware.procs + ')';
   document.getElementById('uptime-sub').textContent = 'Аптайм: ' + fmtUptime(d.uptime_sec || 0);
 
+  if (d.exp) renderExp(d.exp);
+
   const q = document.getElementById('search').value.trim().toLowerCase();
   currentList = d.apps.filter(a => {
     if (filterSrc !== 'all' && a.src !== filterSrc) return false;
@@ -401,10 +697,10 @@ function render(d) {
   document.getElementById('rows').innerHTML = currentList.map((a, idx) => `
     <tr onclick="openModal(${idx})">
       <td>
-        <span class="proc-name">${a.name}</span><span class="proc-hint">ⓘ</span>
-        <div class="proc-pkg-mob"><span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${a.pkg}</span></div>
+        <span class="proc-name">${esc(a.name)}</span><span class="proc-hint">ⓘ</span>
+        <div class="proc-pkg-mob"><span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${esc(a.pkg)}</span></div>
       </td>
-      <td class="col-pkg"><span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${a.pkg}</span></td>
+      <td class="col-pkg"><span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${esc(a.pkg)}</span></td>
       <td class="num col-procs">${a.procs}</td>
       <td class="num col-cpu">${a.cpu.toFixed(1)}%<span class="bar-bg"><span class="bar-fill" style="width:${Math.min(100, a.cpu)}%"></span></span></td>
       <td class="num col-mem">${a.mem_mb.toFixed(2)}</td>
@@ -417,12 +713,17 @@ function render(d) {
 }
 
 async function poll() {
+  if (inFlight) return;
+  inFlight = true;
   try {
-    const r = await fetch('/cgi-bin/stats');
+    const url = '/cgi-bin/stats?t=' + Date.now() + (expOpen ? '&exp=1' : '');
+    const r = await fetch(url, { cache: 'no-store' });
     if (r.ok) render(await r.json());
     else document.getElementById('status').textContent = 'HTTP ошибка: ' + r.status;
   } catch (e) {
     document.getElementById('status').textContent = 'Ошибка соединения...';
+  } finally {
+    inFlight = false;
   }
   if (!document.hidden && pollMs > 0) timer = setTimeout(poll, pollMs);
 }

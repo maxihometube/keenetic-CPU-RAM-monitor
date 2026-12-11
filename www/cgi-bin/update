@@ -2,13 +2,14 @@
 export PATH=/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 printf "Content-Type: application/json; charset=utf-8\r\n"
-printf "Cache-Control: no-cache\r\n\r\n"
+printf "Cache-Control: no-store, no-cache, must-revalidate\r\n\r\n"
 
 REPO="maxihometube/keenetic-CPU-RAM-monitor"
 BASE_URL="https://raw.githubusercontent.com/${REPO}/main"
 WWW_DIR="/opt/share/www/entware-top"
 INIT_FILE="/opt/etc/init.d/S99entware-top-web"
 TMP="/tmp/.etop_upd_$$"
+TS=$(date +%s)
 
 trap 'rm -rf "$TMP"' EXIT
 
@@ -21,13 +22,36 @@ get_ver() {
     awk 'match($0, /v[0-9]+\.[0-9]+\.[0-9]+/) { print substr($0, RSTART + 1, RLENGTH - 1); exit }' "$1" 2>/dev/null
 }
 
-# GET — только проверка наличия новой версии на GitHub
+get_changelog_json() {
+    awk -v ver="$2" '
+    BEGIN { found = 0; out = ""; cnt = 0 }
+    /^### v/ {
+        if (found) exit
+        if ($0 ~ ("^### v" ver "([^0-9]|$)")) { found = 1; next }
+    }
+    found && /^## / { exit }
+    found && /^- / {
+        line = $0
+        sub(/^- /, "", line)
+        gsub(/\*\*/, "", line)
+        gsub(/`/, "", line)
+        gsub(/\\/, "\\\\", line)
+        gsub(/"/, "\\\"", line)
+        if (cnt > 0) out = out "\\n"
+        out = out "• " line
+        cnt++
+        if (cnt >= 5) exit
+    }
+    END { printf "%s", out }
+    ' "$1" 2>/dev/null
+}
+
 if [ "$REQUEST_METHOD" = "GET" ]; then
     LOCAL_VER=$(get_ver "${WWW_DIR}/index.html")
     [ -z "$LOCAL_VER" ] && LOCAL_VER="0.0.0"
 
     mkdir -p "$TMP"
-    if ! curl -fsSL --max-time 10 "${BASE_URL}/www/index.html" -o "${TMP}/index.html"; then
+    if ! curl -fsSL --max-time 10 "${BASE_URL}/www/index.html?t=${TS}" -o "${TMP}/index.html"; then
         printf '{"ok":false,"error":"Не удалось проверить обновления на GitHub"}\n'
         exit 0
     fi
@@ -36,15 +60,19 @@ if [ "$REQUEST_METHOD" = "GET" ]; then
     [ -z "$REMOTE_VER" ] && REMOTE_VER="$LOCAL_VER"
 
     HAS_UPD="false"
+    CHANGELOG=""
     if [ "$REMOTE_VER" != "$LOCAL_VER" ]; then
         HAS_UPD="true"
+        if curl -fsSL --max-time 8 "${BASE_URL}/README.md?t=${TS}" -o "${TMP}/README.md" 2>/dev/null; then
+            CHANGELOG=$(get_changelog_json "${TMP}/README.md" "$REMOTE_VER")
+        fi
     fi
 
-    printf '{"ok":true,"update_available":%s,"local_ver":"%s","remote_ver":"%s"}\n' "$HAS_UPD" "$LOCAL_VER" "$REMOTE_VER"
+    printf '{"ok":true,"update_available":%s,"local_ver":"%s","remote_ver":"%s","changelog":"%s"}\n' \
+        "$HAS_UPD" "$LOCAL_VER" "$REMOTE_VER" "$CHANGELOG"
     exit 0
 fi
 
-# POST — скачивание и установка обновления
 if [ "$REQUEST_METHOD" != "POST" ]; then
     printf '{"ok":false,"error":"Поддерживаются только GET и POST"}\n'
     exit 0
@@ -52,10 +80,10 @@ fi
 
 mkdir -p "$TMP"
 
-if ! curl -fsSL --max-time 15 "${BASE_URL}/www/index.html" -o "${TMP}/index.html" || \
-   ! curl -fsSL --max-time 15 "${BASE_URL}/www/cgi-bin/stats" -o "${TMP}/stats" || \
-   ! curl -fsSL --max-time 15 "${BASE_URL}/www/cgi-bin/update" -o "${TMP}/update" || \
-   ! curl -fsSL --max-time 15 "${BASE_URL}/init.d/S99entware-top-web" -o "${TMP}/init"; then
+if ! curl -fsSL --max-time 15 "${BASE_URL}/www/index.html?t=${TS}" -o "${TMP}/index.html" || \
+   ! curl -fsSL --max-time 15 "${BASE_URL}/www/cgi-bin/stats?t=${TS}" -o "${TMP}/stats" || \
+   ! curl -fsSL --max-time 15 "${BASE_URL}/www/cgi-bin/update?t=${TS}" -o "${TMP}/update" || \
+   ! curl -fsSL --max-time 15 "${BASE_URL}/init.d/S99entware-top-web?t=${TS}" -o "${TMP}/init"; then
     printf '{"ok":false,"error":"Ошибка загрузки файлов с GitHub"}\n'
     exit 0
 fi
@@ -70,7 +98,7 @@ mv -f "${TMP}/stats" "${WWW_DIR}/cgi-bin/stats"
 mv -f "${TMP}/update" "${WWW_DIR}/cgi-bin/update"
 mv -f "${TMP}/init" "${INIT_FILE}"
 chmod +x "${WWW_DIR}/cgi-bin/stats" "${WWW_DIR}/cgi-bin/update" "${INIT_FILE}"
-rm -f /tmp/.etop_prev
+rm -f /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp
 
 NEW_VER=$(get_ver "${WWW_DIR}/index.html")
-printf '{"ok":true,"version":"%s","message":"Обновлено с GitHub"}\n' "${NEW_VER:-0.0.3}"
+printf '{"ok":true,"version":"%s","message":"Обновлено с GitHub"}\n' "${NEW_VER:-0.0.4}"
