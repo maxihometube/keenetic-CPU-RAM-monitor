@@ -13,6 +13,27 @@ TS=$(date +%s)
 
 trap 'rm -rf "$TMP"' EXIT
 
+# Спец-действие: установка smartmontools из Entware по кнопке в UI
+case "$QUERY_STRING" in
+    *action=install_smartmontools*)
+        if [ "$REQUEST_METHOD" != "POST" ]; then
+            printf '{"ok":false,"error":"Только POST-запрос"}\n'
+            exit 0
+        fi
+        if ! command -v opkg >/dev/null 2>&1; then
+            printf '{"ok":false,"error":"opkg не найден"}\n'
+            exit 0
+        fi
+        if opkg update >/dev/null 2>&1 && opkg install smartmontools >/dev/null 2>&1; then
+            rm -f /tmp/.etop_exp
+            printf '{"ok":true,"message":"smartmontools установлен"}\n'
+        else
+            printf '{"ok":false,"error":"Не удалось установить smartmontools через opkg"}\n'
+        fi
+        exit 0
+        ;;
+esac
+
 if ! command -v curl >/dev/null 2>&1; then
     printf '{"ok":false,"error":"Не установлен curl (opkg install curl)"}\n'
     exit 0

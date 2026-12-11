@@ -10,14 +10,18 @@ TMP_EXE="/tmp/.etop_exe_$$"
 PKG_MAP="/tmp/entware_pkg_map"
 ENV_CACHE="/tmp/.etop_env"
 EXP_CACHE="/tmp/.etop_exp"
-trap 'rm -f "$PREV_NEW" "$TMP_EXE"' EXIT
+trap 'rm -f "$PREV_NEW" "$TMP_EXE" "${ENV_CACHE}_$$" "${EXP_CACHE}_$$"' EXIT
 
 WANT_EXP=0
+FORCE_EXP=0
 case "$QUERY_STRING" in
     *exp=1*) WANT_EXP=1 ;;
 esac
+case "$QUERY_STRING" in
+    *force=1*) FORCE_EXP=1 ;;
+esac
 
-# Кэшируем статичные параметры ядра один раз до перезагрузки роутера
+# Кэшируем статичные параметры ядра один раз до перезагрузки роутера (атомарная запись)
 if [ ! -f "$ENV_CACHE" ]; then
     PAGE_KB=4
     if command -v getconf >/dev/null 2>&1; then
@@ -50,7 +54,8 @@ if [ ! -f "$ENV_CACHE" ]; then
     [ "$HAS_ROLLUP" = "0" ] && [ -r /proc/self/smaps ] && HAS_SMAPS=1
 
     printf 'PAGE_KB=%s\nCPU_CORES=%s\nTEMP_FILE=%s\nHAS_ROLLUP=%s\nHAS_SMAPS=%s\n' \
-        "$PAGE_KB" "$CPU_CORES" "$TEMP_FILE" "$HAS_ROLLUP" "$HAS_SMAPS" > "$ENV_CACHE"
+        "$PAGE_KB" "$CPU_CORES" "$TEMP_FILE" "$HAS_ROLLUP" "$HAS_SMAPS" > "${ENV_CACHE}_$$"
+    mv -f "${ENV_CACHE}_$$" "$ENV_CACHE"
 fi
 
 . "$ENV_CACHE"
@@ -83,7 +88,7 @@ NOW_UP=${NOW_UP%%.*}
 [ -z "$NOW_UP" ] && NOW_UP=0
 
 # Экспериментальные метрики собираем ТОЛЬКО если панель раскрыта (?exp=1)
-# Тяжёлые вызовы (ndmc, smartctl, dmesg, df) кэшируются на 20 секунд
+# Тяжёлые вызовы (ndmc, smartctl, dmesg, df) кэшируются на 20 секунд (или обновляются при force=1)
 EXP_WIFI24="null"
 EXP_WIFI5="null"
 EXP_USB_TEMP="null"
@@ -101,6 +106,7 @@ EXP_LA5="0.00"
 EXP_LA15="0.00"
 EXP_CT_CNT="null"
 EXP_CT_MAX="null"
+EXP_CT_SRC="none"
 
 if [ "$WANT_EXP" = "1" ]; then
     # Быстрые метрики из /proc (0 форков)
@@ -109,19 +115,27 @@ if [ "$WANT_EXP" = "1" ]; then
     [ -z "$EXP_LA5" ] && EXP_LA5="0.00"
     [ -z "$EXP_LA15" ] && EXP_LA15="0.00"
 
-    if [ -r /proc/sys/net/netfilter/nf_conntrack_count ]; then
-        read EXP_CT_CNT < /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null
-        read EXP_CT_MAX < /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null
-    elif [ -r /proc/sys/net/ipv4/netfilter/ip_conntrack_count ]; then
-        read EXP_CT_CNT < /proc/sys/net/ipv4/netfilter/ip_conntrack_count 2>/dev/null
-        read EXP_CT_MAX < /proc/sys/net/ipv4/netfilter/ip_conntrack_max 2>/dev/null
+    # Проверяем, активен ли полноценный netfilter conntrack (лимит >= 100)
+    CT_KERNEL_OK=0
+    if [ -r /proc/sys/net/netfilter/nf_conntrack_count ] && [ -r /proc/sys/net/netfilter/nf_conntrack_max ]; then
+        read k_cnt < /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null
+        read k_max < /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null
+        case "$k_max" in
+            ''|*[!0-9]*) ;;
+            *)
+                if [ "$k_max" -ge 100 ] 2>/dev/null; then
+                    EXP_CT_CNT="$k_cnt"
+                    EXP_CT_MAX="$k_max"
+                    EXP_CT_SRC="conntrack"
+                    CT_KERNEL_OK=1
+                fi
+                ;;
+        esac
     fi
-    case "$EXP_CT_CNT" in ''|*[!0-9]*) EXP_CT_CNT="null" ;; esac
-    case "$EXP_CT_MAX" in ''|*[!0-9]*) EXP_CT_MAX="null" ;; esac
 
     # Проверяем кэш тяжёлых экспериментальных метрик (20 сек)
     NEED_EXP_REFRESH=1
-    if [ -f "$EXP_CACHE" ]; then
+    if [ "$FORCE_EXP" = "0" ] && [ -f "$EXP_CACHE" ]; then
         . "$EXP_CACHE"
         case "$EXP_TS" in
             ''|*[!0-9]*) NEED_EXP_REFRESH=1 ;;
@@ -137,11 +151,18 @@ if [ "$WANT_EXP" = "1" ]; then
     if [ "$NEED_EXP_REFRESH" = "1" ]; then
         EXP_WIFI24="null"
         EXP_WIFI5="null"
+        EXP_NAT_CNT="null"
         if command -v ndmc >/dev/null 2>&1; then
             w0=$(ndmc -c "show interface WifiMaster0" 2>/dev/null | awk '/temperature:/ { gsub(/[^0-9.-]/, "", $2); print $2; exit }')
             w1=$(ndmc -c "show interface WifiMaster1" 2>/dev/null | awk '/temperature:/ { gsub(/[^0-9.-]/, "", $2); print $2; exit }')
             case "$w0" in ''|*[!0-9.-]*) ;; *) EXP_WIFI24="$w0" ;; esac
             case "$w1" in ''|*[!0-9.-]*) ;; *) EXP_WIFI5="$w1" ;; esac
+
+            # На KeeneticOS без полноценного nf_conntrack считаем активные NAT-сессии через ndmc
+            if [ "$CT_KERNEL_OK" = "0" ]; then
+                nat_c=$(ndmc -c "show ip nat" 2>/dev/null | awk '$1 ~ /^(TCP|UDP|ICMP|GRE|ESP|SCTP|ICMPV6)$/ { c++ } END { print c + 0 }')
+                case "$nat_c" in ''|*[!0-9]*) ;; *) EXP_NAT_CNT="$nat_c" ;; esac
+            fi
         fi
 
         EXP_USB_TEMP="null"
@@ -182,10 +203,11 @@ EOF_TMP
         [ -z "$EXP_TMP_USED" ] && EXP_TMP_USED=0
         [ -z "$EXP_TMP_PCT" ] && EXP_TMP_PCT=0
 
-        cat << EOF_EC > "$EXP_CACHE"
+        cat << EOF_EC > "${EXP_CACHE}_$$"
 EXP_TS=$NOW_UP
 EXP_WIFI24=$EXP_WIFI24
 EXP_WIFI5=$EXP_WIFI5
+EXP_NAT_CNT=$EXP_NAT_CNT
 EXP_USB_TEMP=$EXP_USB_TEMP
 EXP_USB_SRC=$EXP_USB_SRC
 EXP_USB_ERR=$EXP_USB_ERR
@@ -197,6 +219,13 @@ EXP_TMP_TOT=$EXP_TMP_TOT
 EXP_TMP_USED=$EXP_TMP_USED
 EXP_TMP_PCT=$EXP_TMP_PCT
 EOF_EC
+        mv -f "${EXP_CACHE}_$$" "$EXP_CACHE"
+    fi
+
+    if [ "$CT_KERNEL_OK" = "0" ] && [ -n "$EXP_NAT_CNT" ] && [ "$EXP_NAT_CNT" != "null" ]; then
+        EXP_CT_CNT="$EXP_NAT_CNT"
+        EXP_CT_MAX="null"
+        EXP_CT_SRC="ndm_nat"
     fi
 fi
 
@@ -283,6 +312,7 @@ printf '%s\n' /proc/[0-9]* | awk \
     -v e_la15="$EXP_LA15" \
     -v e_ct_cnt="$EXP_CT_CNT" \
     -v e_ct_max="$EXP_CT_MAX" \
+    -v e_ct_src="$EXP_CT_SRC" \
     -v e_usb_t="$EXP_USB_TEMP" \
     -v e_usb_src="$EXP_USB_SRC" \
     -v e_usb_err="$EXP_USB_ERR" \
@@ -520,8 +550,8 @@ END {
     printf "],\"total\":{\"procs\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}", tot_cnt, tot_cpu, tot_mem / 1024.0, (mtot > 0 ? tot_mem * 100.0 / mtot : 0)
     printf ",\"entware\":{\"procs\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}", ent_cnt, ent_cpu, ent_mem / 1024.0, (mtot > 0 ? ent_mem * 100.0 / mtot : 0)
     if (want_exp == 1) {
-        printf ",\"exp\":{\"wifi24_c\":%s,\"wifi5_c\":%s,\"la1\":%s,\"la5\":%s,\"la15\":%s,\"cores\":%d,\"ct_cnt\":%s,\"ct_max\":%s,\"usb_temp_c\":%s,\"usb_temp_src\":\"%s\",\"iowait_pct\":%.1f,\"usb_io_err\":%d,\"oom_cnt\":%d,\"opt_used_mb\":%.1f,\"opt_tot_mb\":%.1f,\"opt_pct\":%d,\"tmp_used_mb\":%.1f,\"tmp_tot_mb\":%.1f,\"tmp_pct\":%d}",
-            e_w24, e_w5, e_la1, e_la5, e_la15, cores, e_ct_cnt, e_ct_max, e_usb_t, e_usb_src, sys_iow_pct, e_usb_err, e_oom,
+        printf ",\"exp\":{\"wifi24_c\":%s,\"wifi5_c\":%s,\"la1\":%s,\"la5\":%s,\"la15\":%s,\"cores\":%d,\"ct_cnt\":%s,\"ct_max\":%s,\"ct_src\":\"%s\",\"usb_temp_c\":%s,\"usb_temp_src\":\"%s\",\"iowait_pct\":%.1f,\"usb_io_err\":%d,\"oom_cnt\":%d,\"opt_used_mb\":%.1f,\"opt_tot_mb\":%.1f,\"opt_pct\":%d,\"tmp_used_mb\":%.1f,\"tmp_tot_mb\":%.1f,\"tmp_pct\":%d}",
+            e_w24, e_w5, e_la1, e_la5, e_la15, cores, e_ct_cnt, e_ct_max, e_ct_src, e_usb_t, e_usb_src, sys_iow_pct, e_usb_err, e_oom,
             e_opt_used / 1024.0, e_opt_tot / 1024.0, e_opt_pct,
             e_tmp_used / 1024.0, e_tmp_tot / 1024.0, e_tmp_pct
     }
