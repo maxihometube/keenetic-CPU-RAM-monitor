@@ -122,4 +122,4 @@ chmod +x "${WWW_DIR}/cgi-bin/stats" "${WWW_DIR}/cgi-bin/update" "${INIT_FILE}"
 rm -f /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp
 
 NEW_VER=$(get_ver "${WWW_DIR}/index.html")
-printf '{"ok":true,"version":"%s","message":"Обновлено с GitHub"}\n' "${NEW_VER:-0.0.4}"
+printf '{"ok":true,"version":"%s","message":"Обновлено с GitHub"}\n' "${NEW_VER:-0.0.5}"

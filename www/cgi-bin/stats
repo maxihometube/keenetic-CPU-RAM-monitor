@@ -524,8 +524,8 @@ END {
     for (key in app_cnt) {
         split(key, k, "|")
         name = k[1]; pkg = k[2]; src = k[3]
-        gsub(/\\/, "\\\\", name); gsub(/"/, "\\\"", name)
-        gsub(/\\/, "\\\\", pkg);  gsub(/"/, "\\\"", pkg)
+        gsub(/[\001-\037]/, " ", name); gsub(/\\/, "\\\\", name); gsub(/"/, "\\\"", name)
+        gsub(/[\001-\037]/, " ", pkg);  gsub(/\\/, "\\\\", pkg);  gsub(/"/, "\\\"", pkg)
 
         if (used_pss) {
             mkb = app_mem[key]

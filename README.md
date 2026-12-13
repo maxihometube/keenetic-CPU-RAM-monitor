@@ -1,6 +1,6 @@
 # Keenetic CPU & RAM Monitor
 
-![Version](https://img.shields.io/badge/version-0.0.4-blue)
+![Version](https://img.shields.io/badge/version-0.0.5-blue)
 ![Platform](https://img.shields.io/badge/platform-Keenetic%20%2B%20Entware-informational)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -64,6 +64,13 @@ curl -fsSL https://raw.githubusercontent.com/maxihometube/keenetic-CPU-RAM-monit
 ```
 
 ## История изменений
+
+### v0.0.5
+- Полоска в карточке «Процессов / Аптайм» отвязана от температуры ЦП: теперь она зелёная в норме и меняет цвет по числу процессов (норма до 220, нагрузка до 320).
+- В блоке «Сетевые соединения (NAT)» добавлены явные пороги нормы (до 2000 — норма, до 5000 — нагрузка) и индикаторная полоска.
+- Синхронизированы пороги предупреждений с подписями для Wi-Fi (75°C / 82°C), USB S.M.A.R.T. (50°C / 55°C), Load Average, I/O Wait (15%) и графика температуры ЦП.
+- Исправлено округление ОЗУ: сумма «Занято + Свободно» теперь всегда точно сходится со строкой «Всего», а в истории CPU отображаются десятые доли процента.
+- В `cgi-bin/stats` добавлена очистка управляющих символов в именах процессов для защиты JSON.
 
 ### v0.0.4
 - Добавлен раскрывающийся блок «Экспериментальные метрики» (температура Wi-Fi, Load Average, активные NAT-сессии KeeneticOS, температура USB с кнопкой установки `smartmontools`, I/O Wait и ошибки USB, переполнение `/opt`, `/tmp` и OOM) с нулевой нагрузкой в свёрнутом виде.

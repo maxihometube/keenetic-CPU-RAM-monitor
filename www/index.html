@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
-<title>Keenetic Monitor v0.0.4</title>
+<title>Keenetic Monitor v0.0.5</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M8 36h10l6-16 8 28 7-18 5 6h12' fill='none' stroke='%2334d399' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='52' cy='16' r='5' fill='%2338bdf8'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; }
@@ -60,7 +60,6 @@
   .card-foot { margin-top: auto; padding-top: 10px; }
   .card-bar { height: 5px; background: #26344d; border-radius: 3px; overflow: hidden; }
   .card-bar > span { display: block; height: 100%; border-radius: 3px; background: #34d399; transition: width .3s, background-color .3s; }
-  .card-bar > span.cpu { background: #38bdf8; }
   .card-bar > span.warn { background: #f59e0b; }
   .card-bar > span.bad { background: #ef4444; }
   .spark-wrap { margin-top: 8px; }
@@ -163,7 +162,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Keenetic Monitor <span class="ver">v0.0.4</span></h1>
+    <h1>Keenetic Monitor <span class="ver">v0.0.5</span></h1>
     <div class="hdr-right">
       <div class="meta" id="status">Загрузка...</div>
       <button class="btn-icon" id="btn-refresh" onclick="manualRefresh()" title="Обновить данные сейчас" aria-label="Обновить данные сейчас">
@@ -193,7 +192,7 @@
       <div class="val" id="tot-cpu">—</div>
       <div class="sub" id="sub-cpu">Entware: —</div>
       <div class="card-foot">
-        <div class="card-bar"><span class="cpu" id="bar-cpu" style="width:0%"></span></div>
+        <div class="card-bar"><span id="bar-cpu" style="width:0%"></span></div>
         <div class="spark-wrap" id="spark-cpu-wrap" style="display:none">
           <svg class="spark-svg" id="spark-cpu" viewBox="0 0 120 28" preserveAspectRatio="none"></svg>
           <div class="spark-meta"><span>История CPU</span><span id="spark-cpu-mm">—</span></div>
@@ -235,7 +234,7 @@
       <div class="val" id="tot-procs">—</div>
       <div class="sub" id="uptime-sub">Аптайм: —</div>
       <div class="card-foot">
-        <div class="card-bar"><span id="bar-temp" style="width:0%"></span></div>
+        <div class="card-bar" id="bar-procs-wrap"><span id="bar-procs" style="width:0%"></span></div>
         <div class="spark-wrap" id="spark-temp-wrap" style="display:none">
           <svg class="spark-svg" id="spark-temp" viewBox="0 0 120 28" preserveAspectRatio="none"></svg>
           <div class="spark-meta"><span>Температура ЦП</span><span id="spark-temp-mm">—</span></div>
@@ -741,8 +740,8 @@ function renderExp(e) {
     if (w5 != null) parts.push(`5 ГГц: ${w5}°C`);
     document.getElementById('ex-wifi-val').textContent = parts.join(' • ');
     const maxW = Math.max(w24 || 0, w5 || 0);
-    if (maxW >= 80) setPill('ex-wifi-st', 'Горячо', 'bad');
-    else if (maxW >= 70) setPill('ex-wifi-st', 'Тепло', 'warn');
+    if (maxW >= 82) setPill('ex-wifi-st', 'Горячо', 'bad');
+    else if (maxW >= 75) setPill('ex-wifi-st', 'Тепло', 'warn');
     else setPill('ex-wifi-st', 'Норма', '');
   }
 
@@ -751,8 +750,8 @@ function renderExp(e) {
   const la1 = Number(e.la1 || 0);
   document.getElementById('ex-la-val').textContent = `${la1.toFixed(2)} / ${Number(e.la5 || 0).toFixed(2)} / ${Number(e.la15 || 0).toFixed(2)}`;
   document.getElementById('ex-la-sub').textContent = `1 / 5 / 15 мин • Ядер: ${cores} (норма до ${cores}.0)`;
-  if (la1 > cores * 1.2) setPill('ex-la-st', 'Перегрузка', 'bad');
-  else if (la1 > cores * 0.8) setPill('ex-la-st', 'Нагрузка', 'warn');
+  if (la1 >= cores * 1.5) setPill('ex-la-st', 'Перегрузка', 'bad');
+  else if (la1 >= cores) setPill('ex-la-st', 'Нагрузка', 'warn');
   else setPill('ex-la-st', 'Норма', '');
 
   // 3. Сетевые соединения (Conntrack или NAT KeeneticOS)
@@ -764,17 +763,20 @@ function renderExp(e) {
     barWrap.style.display = 'block';
     bar.style.width = Math.min(100, pct) + '%';
     bar.className = pct >= 85 ? 'bad' : pct >= 65 ? 'warn' : '';
-    document.getElementById('ex-ct-sub').textContent = 'Таблица netfilter conntrack';
+    document.getElementById('ex-ct-sub').textContent = 'Таблица netfilter conntrack (норма до 65%, критично от 85%)';
     if (pct >= 85) setPill('ex-ct-st', 'Критично', 'bad');
     else if (pct >= 65) setPill('ex-ct-st', 'Высоко', 'warn');
     else setPill('ex-ct-st', 'Норма', '');
   } else if (e.ct_src === 'ndm_nat' && e.ct_cnt != null) {
     const cnt = Number(e.ct_cnt);
+    const natPct = Math.min(100, (cnt * 100) / 5000);
     document.getElementById('ex-ct-val').textContent = `${cnt} активных`;
-    barWrap.style.display = 'none';
-    document.getElementById('ex-ct-sub').textContent = 'Активные NAT-сессии KeeneticOS (TCP/UDP/ICMP)';
-    if (cnt >= 8000) setPill('ex-ct-st', 'Очень много', 'bad');
-    else if (cnt >= 3000) setPill('ex-ct-st', 'Нагрузка', 'warn');
+    barWrap.style.display = 'block';
+    bar.style.width = natPct.toFixed(1) + '%';
+    bar.className = cnt >= 5000 ? 'bad' : cnt >= 2000 ? 'warn' : '';
+    document.getElementById('ex-ct-sub').textContent = 'NAT-сессии KeeneticOS • норма до 2000, нагрузка до 5000';
+    if (cnt >= 5000) setPill('ex-ct-st', 'Очень много', 'bad');
+    else if (cnt >= 2000) setPill('ex-ct-st', 'Нагрузка', 'warn');
     else setPill('ex-ct-st', 'Норма', '');
   } else {
     document.getElementById('ex-ct-val').textContent = 'Недоступно';
@@ -791,7 +793,7 @@ function renderExp(e) {
     document.getElementById('ex-usb-sub').textContent = 'Данные S.M.A.R.T. (норма до 50°C)';
     smartBtn.style.display = 'none';
     if (ut >= 55) setPill('ex-usb-st', 'Горячо', 'bad');
-    else if (ut >= 45) setPill('ex-usb-st', 'Тепло', 'warn');
+    else if (ut >= 50) setPill('ex-usb-st', 'Тепло', 'warn');
     else setPill('ex-usb-st', 'Норма', '');
   } else {
     document.getElementById('ex-usb-val').textContent = 'Нет датчика';
@@ -818,7 +820,7 @@ function renderExp(e) {
     document.getElementById('ex-io-sub').textContent = 'Процессор ждёт ответа накопителя (активная запись/Swap)';
   } else {
     setPill('ex-io-st', 'Норма', '');
-    document.getElementById('ex-io-sub').textContent = 'Задержек записи и ошибок ввода-вывода в dmesg нет';
+    document.getElementById('ex-io-sub').textContent = 'Ошибок ввода-вывода в dmesg нет (норма I/O Wait до 15%)';
   }
 
   // 6. Переполнение USB (/opt) и RAM (/tmp + OOM)
@@ -861,29 +863,26 @@ function render(d) {
   barCpu.style.width = Math.min(100, cpuUsed) + '%';
   barCpu.className = cpuUsed >= 85 ? 'bad' : cpuUsed >= 65 ? 'warn' : '';
 
-  // Температура ЦП
+  // Температура ЦП (только бейдж в карточке CPU и нижний график)
   const tempPill = document.getElementById('cpu-temp');
-  const barTemp = document.getElementById('bar-temp');
   if (d.cpu_temp_c != null && !isNaN(d.cpu_temp_c)) {
     const t = Number(d.cpu_temp_c);
     tempPill.style.display = 'inline-block';
     tempPill.textContent = t.toFixed(1) + '°C';
     tempPill.className = 'pill' + (t >= 80 ? ' bad' : t >= 65 ? ' warn' : '');
-    const tPct = Math.max(0, Math.min(100, ((t - 30) / 60) * 100));
-    barTemp.style.width = tPct.toFixed(1) + '%';
-    barTemp.className = t >= 80 ? 'bad' : t >= 65 ? 'warn' : '';
   } else {
     tempPill.style.display = 'none';
-    barTemp.style.width = '0%';
-    barTemp.className = '';
   }
 
-  // ОЗУ
+  // ОЗУ (строгое схождение Занято + Свободно = Всего после округления)
   const memTotal = d.mem_total_mb || 512;
   const memUsed = d.mem_used_mb != null ? d.mem_used_mb : (memTotal - d.mem_avail_mb);
   const usedPct = memTotal > 0 ? (memUsed * 100 / memTotal) : 0;
-  document.getElementById('mem-used').textContent = Math.round(memUsed) + ' / ' + Math.round(d.mem_avail_mb) + ' МБ';
-  document.getElementById('mem-sub').textContent = 'Всего: ' + Math.round(memTotal) + ' МБ • Ent: ' + d.entware.mem_mb.toFixed(0) + ' МБ';
+  const memTotalRnd = Math.round(memTotal);
+  const memUsedRnd = Math.min(memTotalRnd, Math.round(memUsed));
+  const memAvailRnd = Math.max(0, memTotalRnd - memUsedRnd);
+  document.getElementById('mem-used').textContent = memUsedRnd + ' / ' + memAvailRnd + ' МБ';
+  document.getElementById('mem-sub').textContent = 'Всего: ' + memTotalRnd + ' МБ • Ent: ' + Math.round(d.entware.mem_mb) + ' МБ';
   const barMem = document.getElementById('bar-mem');
   barMem.style.width = Math.min(100, usedPct) + '%';
   barMem.className = usedPct >= 90 ? 'bad' : usedPct >= 78 ? 'warn' : '';
@@ -903,12 +902,18 @@ function render(d) {
     barSwap.className = '';
   }
 
-  // Процессы / Аптайм
-  document.getElementById('tot-procs').textContent = d.total.procs + ' (Ent: ' + d.entware.procs + ')';
+  // Процессы / Аптайм (верхняя полоска отражает нагрузку по процессам, независимо от температуры ЦП)
+  const procsCnt = Number(d.total.procs || 0);
+  document.getElementById('tot-procs').textContent = procsCnt + ' (Ent: ' + d.entware.procs + ')';
   document.getElementById('uptime-sub').textContent = 'Аптайм: ' + fmtUptime(d.uptime_sec || 0);
+  const barProcs = document.getElementById('bar-procs');
+  const procsPct = Math.min(100, (procsCnt / 350) * 100);
+  barProcs.style.width = procsPct.toFixed(1) + '%';
+  barProcs.className = procsCnt >= 320 ? 'bad' : procsCnt >= 220 ? 'warn' : '';
+  document.getElementById('bar-procs-wrap').title = `Активных процессов: ${procsCnt} (норма до 220)`;
 
   // Все 4 мини-графика — зелёные с переходом в красный на пиках
-  drawSpark('cpu', hist.cpu, '%', 0, 100, 65, 85, 0);
+  drawSpark('cpu', hist.cpu, '%', 0, 100, 65, 85, 1);
   drawSpark('mem', hist.mem, ' МБ', 0, memTotal, memTotal * 0.78, memTotal * 0.90, 0);
   if (d.swap_total_mb > 0) {
     drawSpark('swap', hist.swap, ' МБ', 0, d.swap_total_mb, d.swap_total_mb * 0.50, d.swap_total_mb * 0.80, 1);
@@ -916,9 +921,9 @@ function render(d) {
     drawSpark('swap', [], ' МБ', 0, 100, 50, 80, 1, 'Swap отключён');
   }
   if (d.cpu_temp_c != null && !isNaN(d.cpu_temp_c)) {
-    drawSpark('temp', hist.temp, '°C', 35, 85, 68, 80, 1);
+    drawSpark('temp', hist.temp, '°C', 35, 85, 65, 80, 1);
   } else {
-    drawSpark('temp', [], '°C', 35, 85, 68, 80, 1, 'Нет датчика ЦП');
+    drawSpark('temp', [], '°C', 35, 85, 65, 80, 1, 'Нет датчика ЦП');
   }
 
   if (d.exp) renderExp(d.exp);
