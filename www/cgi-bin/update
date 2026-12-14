@@ -119,7 +119,14 @@ mv -f "${TMP}/stats" "${WWW_DIR}/cgi-bin/stats"
 mv -f "${TMP}/update" "${WWW_DIR}/cgi-bin/update"
 mv -f "${TMP}/init" "${INIT_FILE}"
 chmod +x "${WWW_DIR}/cgi-bin/stats" "${WWW_DIR}/cgi-bin/update" "${INIT_FILE}"
+CONF_FILE="/opt/etc/lighttpd/entware-top.conf"
+if [ -f "$CONF_FILE" ]; then
+    sed -i 's|"/var/run/entware-top-web.pid"|"/opt/var/run/entware-top-web.pid"|g' "$CONF_FILE" 2>/dev/null || true
+    if ! grep -q 'server.errorlog' "$CONF_FILE" 2>/dev/null; then
+        printf '\nserver.errorlog = "/tmp/entware-top-error.log"\n' >> "$CONF_FILE"
+    fi
+fi
 rm -f /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp
 
 NEW_VER=$(get_ver "${WWW_DIR}/index.html")
-printf '{"ok":true,"version":"%s","message":"Обновлено с GitHub"}\n' "${NEW_VER:-0.0.5}"
+printf '{"ok":true,"version":"%s","message":"Обновлено с GitHub"}\n' "${NEW_VER:-0.0.6}"

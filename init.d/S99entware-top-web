@@ -1,32 +1,57 @@
 #!/bin/sh
 
 CONF="/opt/etc/lighttpd/entware-top.conf"
-PIDFILE="/var/run/entware-top-web.pid"
+PIDFILE="/opt/var/run/entware-top-web.pid"
+OLD_PIDFILE="/var/run/entware-top-web.pid"
+
+get_pid() {
+  if [ -f "$PIDFILE" ]; then
+    cat "$PIDFILE" 2>/dev/null
+  elif [ -f "$OLD_PIDFILE" ]; then
+    cat "$OLD_PIDFILE" 2>/dev/null
+  fi
+}
 
 case "$1" in
   start)
-    if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
-      echo "Already running"
+    mkdir -p /opt/var/run
+    PID=$(get_pid)
+    if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+      echo "Already running (PID $PID)"
     else
-      /opt/sbin/lighttpd -f "$CONF"
-      echo "Started keenetic-CPU-RAM-monitor"
+      rm -f "$PIDFILE" "$OLD_PIDFILE"
+      if /opt/sbin/lighttpd -f "$CONF"; then
+        echo "Started keenetic-CPU-RAM-monitor"
+      else
+        echo "Failed to start keenetic-CPU-RAM-monitor (check /tmp/entware-top-error.log)"
+        exit 1
+      fi
     fi
     ;;
   stop)
-    if [ -f "$PIDFILE" ]; then
-      kill "$(cat "$PIDFILE")" 2>/dev/null
-      rm -f "$PIDFILE"
+    PID=$(get_pid)
+    if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+      kill "$PID" 2>/dev/null
+      i=0
+      while [ "$i" -lt 25 ] && kill -0 "$PID" 2>/dev/null; do
+        usleep 200000 2>/dev/null || sleep 1
+        i=$((i + 1))
+      done
+      kill -0 "$PID" 2>/dev/null && kill -9 "$PID" 2>/dev/null
       echo "Stopped"
+    else
+      echo "Not running"
     fi
+    rm -f "$PIDFILE" "$OLD_PIDFILE"
     ;;
   restart)
     "$0" stop
-    sleep 1
     "$0" start
     ;;
   status)
-    if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
-      echo "Running (PID $(cat "$PIDFILE"))"
+    PID=$(get_pid)
+    if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+      echo "Running (PID $PID)"
     else
       echo "Stopped"
     fi

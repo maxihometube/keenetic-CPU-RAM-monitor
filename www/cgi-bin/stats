@@ -414,6 +414,8 @@ BEGIN {
     sub(/^.*\) /, "", s)
     split(s, a, " ")
     if (a[2] == self) next
+    if (a[1] == "D") d_cnt++
+    else if (a[1] == "Z") z_cnt++
 
     t2 = a[12] + a[13]
     pstart = a[20]
@@ -547,7 +549,7 @@ END {
         first = 0
         printf "{\"name\":\"%s\",\"pkg\":\"%s\",\"src\":\"%s\",\"procs\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}", name, pkg, src, app_cnt[key], app_cpu[key], mb, mpct
     }
-    printf "],\"total\":{\"procs\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}", tot_cnt, tot_cpu, tot_mem / 1024.0, (mtot > 0 ? tot_mem * 100.0 / mtot : 0)
+    printf "],\"total\":{\"procs\":%d,\"procs_d\":%d,\"procs_z\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}", tot_cnt, d_cnt + 0, z_cnt + 0, tot_cpu, tot_mem / 1024.0, (mtot > 0 ? tot_mem * 100.0 / mtot : 0)
     printf ",\"entware\":{\"procs\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}", ent_cnt, ent_cpu, ent_mem / 1024.0, (mtot > 0 ? ent_mem * 100.0 / mtot : 0)
     if (want_exp == 1) {
         printf ",\"exp\":{\"wifi24_c\":%s,\"wifi5_c\":%s,\"la1\":%s,\"la5\":%s,\"la15\":%s,\"cores\":%d,\"ct_cnt\":%s,\"ct_max\":%s,\"ct_src\":\"%s\",\"usb_temp_c\":%s,\"usb_temp_src\":\"%s\",\"iowait_pct\":%.1f,\"usb_io_err\":%d,\"oom_cnt\":%d,\"opt_used_mb\":%.1f,\"opt_tot_mb\":%.1f,\"opt_pct\":%d,\"tmp_used_mb\":%.1f,\"tmp_tot_mb\":%.1f,\"tmp_pct\":%d}",

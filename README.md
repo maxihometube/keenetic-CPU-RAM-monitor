@@ -1,6 +1,6 @@
 # Keenetic CPU & RAM Monitor
 
-![Version](https://img.shields.io/badge/version-0.0.5-blue)
+![Version](https://img.shields.io/badge/version-0.0.6-blue)
 ![Platform](https://img.shields.io/badge/platform-Keenetic%20%2B%20Entware-informational)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -64,6 +64,11 @@ curl -fsSL https://raw.githubusercontent.com/maxihometube/keenetic-CPU-RAM-monit
 ```
 
 ## История изменений
+
+### v0.0.6
+- Исправлен автозапуск и стабильность сервиса: PID-файл перенесён в `/opt/var/run/entware-top-web.pid`, в `S99entware-top-web` добавлено ожидание завершения процесса при `stop`/`restart`, включён лог ошибок в `/tmp/entware-top-error.log` (в RAM).
+- Добавлен детектор зависших (`D`) и зомби-процессов (`Z`) в карточке «Процессов / Аптайм» с нулевой дополнительной нагрузкой на роутер (бейдж появляется только при наличии проблем).
+- При обновлении через веб-интерфейс и `install.sh` конфиг `entware-top.conf` мигрирует на новый путь PID-файла автоматически с сохранением порта.
 
 ### v0.0.5
 - Полоска в карточке «Процессов / Аптайм» отвязана от температуры ЦП: теперь она зелёная в норме и меняет цвет по числу процессов (норма до 220, нагрузка до 320).

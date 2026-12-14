@@ -35,7 +35,11 @@ curl -fsSL "${BASE_URL}/init.d/S99entware-top-web?t=${TS}" -o "${INIT_FILE}"
 if [ ! -f "$CONF_FILE" ]; then
     curl -fsSL "${BASE_URL}/config/entware-top.conf?t=${TS}" -o "${CONF_FILE}"
 else
-    echo "==> Конфиг ${CONF_FILE} уже существует — порт сохранён без изменений."
+    sed -i 's|"/var/run/entware-top-web.pid"|"/opt/var/run/entware-top-web.pid"|g' "$CONF_FILE" 2>/dev/null || true
+    if ! grep -q 'server.errorlog' "$CONF_FILE" 2>/dev/null; then
+        printf '\nserver.errorlog = "/tmp/entware-top-error.log"\n' >> "$CONF_FILE"
+    fi
+    echo "==> Конфиг ${CONF_FILE} обновлён — порт сохранён без изменений."
 fi
 
 chmod +x "${WWW_DIR}/cgi-bin/stats" "${WWW_DIR}/cgi-bin/update" "$INIT_FILE"

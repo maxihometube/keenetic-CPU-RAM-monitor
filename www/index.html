@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
-<title>Keenetic Monitor v0.0.5</title>
+<title>Keenetic Monitor v0.0.6</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M8 36h10l6-16 8 28 7-18 5 6h12' fill='none' stroke='%2334d399' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='52' cy='16' r='5' fill='%2338bdf8'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; }
@@ -162,7 +162,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Keenetic Monitor <span class="ver">v0.0.5</span></h1>
+    <h1>Keenetic Monitor <span class="ver">v0.0.6</span></h1>
     <div class="hdr-right">
       <div class="meta" id="status">Загрузка...</div>
       <button class="btn-icon" id="btn-refresh" onclick="manualRefresh()" title="Обновить данные сейчас" aria-label="Обновить данные сейчас">
@@ -230,7 +230,10 @@
     </div>
 
     <div class="card">
-      <div class="label"><span>Процессов / Аптайм</span></div>
+      <div class="label">
+        <span>Процессов / Аптайм</span>
+        <span class="pill" id="procs-dz" style="display:none"></span>
+      </div>
       <div class="val" id="tot-procs">—</div>
       <div class="sub" id="uptime-sub">Аптайм: —</div>
       <div class="card-foot">
@@ -904,13 +907,28 @@ function render(d) {
 
   // Процессы / Аптайм (верхняя полоска отражает нагрузку по процессам, независимо от температуры ЦП)
   const procsCnt = Number(d.total.procs || 0);
+  const dCnt = Number(d.total.procs_d || 0);
+  const zCnt = Number(d.total.procs_z || 0);
   document.getElementById('tot-procs').textContent = procsCnt + ' (Ent: ' + d.entware.procs + ')';
   document.getElementById('uptime-sub').textContent = 'Аптайм: ' + fmtUptime(d.uptime_sec || 0);
+  const dzPill = document.getElementById('procs-dz');
+  if (dCnt > 0 || zCnt > 0) {
+    const dzParts = [];
+    if (dCnt > 0) dzParts.push('D: ' + dCnt);
+    if (zCnt > 0) dzParts.push('Z: ' + zCnt);
+    dzPill.style.display = 'inline-block';
+    dzPill.textContent = dzParts.join(' • ');
+    dzPill.className = 'pill ' + (dCnt > 0 ? 'bad' : 'warn');
+    dzPill.title = `Зависших в I/O (D): ${dCnt}, зомби-процессов (Z): ${zCnt}`;
+  } else {
+    dzPill.style.display = 'none';
+  }
   const barProcs = document.getElementById('bar-procs');
   const procsPct = Math.min(100, (procsCnt / 350) * 100);
   barProcs.style.width = procsPct.toFixed(1) + '%';
-  barProcs.className = procsCnt >= 320 ? 'bad' : procsCnt >= 220 ? 'warn' : '';
-  document.getElementById('bar-procs-wrap').title = `Активных процессов: ${procsCnt} (норма до 220)`;
+  barProcs.className = (dCnt > 0 || procsCnt >= 320) ? 'bad' : (zCnt > 0 || procsCnt >= 220) ? 'warn' : '';
+  document.getElementById('bar-procs-wrap').title = `Активных процессов: ${procsCnt} (норма до 220)` +
+    (dCnt > 0 || zCnt > 0 ? ` • D: ${dCnt}, Z: ${zCnt}` : '');
 
   // Все 4 мини-графика — зелёные с переходом в красный на пиках
   drawSpark('cpu', hist.cpu, '%', 0, 100, 65, 85, 1);
