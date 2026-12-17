@@ -521,7 +521,7 @@ END {
     tot_cpu = 0; tot_mem = 0; tot_cnt = 0
     ent_cpu = 0; ent_mem = 0; ent_cnt = 0
     metric = used_pss ? "PSS" : "~PSS"
-    printf "{\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[", metric, sys_cpu_used, sys_cpu_free, cpu_temp, mtot / 1024.0, mused / 1024.0, mavail / 1024.0, stot / 1024.0, sused / 1024.0, upsec
+    printf "{\"ui_ver\":\"0.0.7\",\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[", metric, sys_cpu_used, sys_cpu_free, cpu_temp, mtot / 1024.0, mused / 1024.0, mavail / 1024.0, stot / 1024.0, sused / 1024.0, upsec
     first = 1
     for (key in app_cnt) {
         split(key, k, "|")

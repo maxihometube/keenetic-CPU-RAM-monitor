@@ -1,6 +1,9 @@
 #!/bin/sh
 
 CONF="/opt/etc/lighttpd/entware-top.conf"
+CONF_LINK="/opt/var/run/entware-top.conf"
+LIGHTTPD="/opt/sbin/lighttpd"
+BIN="/opt/sbin/etop-httpd"
 PIDFILE="/opt/var/run/entware-top-web.pid"
 OLD_PIDFILE="/var/run/entware-top-web.pid"
 
@@ -15,13 +18,19 @@ get_pid() {
 case "$1" in
   start)
     mkdir -p /opt/var/run
+    if [ ! -x "$LIGHTTPD" ]; then
+      echo "Error: $LIGHTTPD not found (opkg install lighttpd)"
+      exit 1
+    fi
+    ln -sf "$LIGHTTPD" "$BIN"
+    ln -sf "$CONF" "$CONF_LINK"
     PID=$(get_pid)
     if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
       echo "Already running (PID $PID)"
     else
       rm -f "$PIDFILE" "$OLD_PIDFILE"
-      if /opt/sbin/lighttpd -f "$CONF"; then
-        echo "Started keenetic-CPU-RAM-monitor"
+      if "$BIN" -f "$CONF_LINK"; then
+        echo "Started keenetic-CPU-RAM-monitor (etop-httpd)"
       else
         echo "Failed to start keenetic-CPU-RAM-monitor (check /tmp/entware-top-error.log)"
         exit 1

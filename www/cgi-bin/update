@@ -72,7 +72,7 @@ if [ "$REQUEST_METHOD" = "GET" ]; then
     [ -z "$LOCAL_VER" ] && LOCAL_VER="0.0.0"
 
     mkdir -p "$TMP"
-    if ! curl -fsSL --max-time 10 "${BASE_URL}/www/index.html?t=${TS}" -o "${TMP}/index.html"; then
+    if ! curl -fsSL -H "Cache-Control: no-cache" --max-time 10 "${BASE_URL}/www/index.html?t=${TS}" -o "${TMP}/index.html"; then
         printf '{"ok":false,"error":"Не удалось проверить обновления на GitHub"}\n'
         exit 0
     fi
@@ -84,7 +84,7 @@ if [ "$REQUEST_METHOD" = "GET" ]; then
     CHANGELOG=""
     if [ "$REMOTE_VER" != "$LOCAL_VER" ]; then
         HAS_UPD="true"
-        if curl -fsSL --max-time 8 "${BASE_URL}/README.md?t=${TS}" -o "${TMP}/README.md" 2>/dev/null; then
+        if curl -fsSL -H "Cache-Control: no-cache" --max-time 8 "${BASE_URL}/README.md?t=${TS}" -o "${TMP}/README.md" 2>/dev/null; then
             CHANGELOG=$(get_changelog_json "${TMP}/README.md" "$REMOTE_VER")
         fi
     fi
@@ -101,10 +101,10 @@ fi
 
 mkdir -p "$TMP"
 
-if ! curl -fsSL --max-time 15 "${BASE_URL}/www/index.html?t=${TS}" -o "${TMP}/index.html" || \
-   ! curl -fsSL --max-time 15 "${BASE_URL}/www/cgi-bin/stats?t=${TS}" -o "${TMP}/stats" || \
-   ! curl -fsSL --max-time 15 "${BASE_URL}/www/cgi-bin/update?t=${TS}" -o "${TMP}/update" || \
-   ! curl -fsSL --max-time 15 "${BASE_URL}/init.d/S99entware-top-web?t=${TS}" -o "${TMP}/init"; then
+if ! curl -fsSL -H "Cache-Control: no-cache" --max-time 15 "${BASE_URL}/www/index.html?t=${TS}" -o "${TMP}/index.html" || \
+   ! curl -fsSL -H "Cache-Control: no-cache" --max-time 15 "${BASE_URL}/www/cgi-bin/stats?t=${TS}" -o "${TMP}/stats" || \
+   ! curl -fsSL -H "Cache-Control: no-cache" --max-time 15 "${BASE_URL}/www/cgi-bin/update?t=${TS}" -o "${TMP}/update" || \
+   ! curl -fsSL -H "Cache-Control: no-cache" --max-time 15 "${BASE_URL}/init.d/S99entware-top-web?t=${TS}" -o "${TMP}/init"; then
     printf '{"ok":false,"error":"Ошибка загрузки файлов с GitHub"}\n'
     exit 0
 fi
@@ -126,7 +126,8 @@ if [ -f "$CONF_FILE" ]; then
         printf '\nserver.errorlog = "/tmp/entware-top-error.log"\n' >> "$CONF_FILE"
     fi
 fi
+[ -x /opt/sbin/lighttpd ] && ln -sf /opt/sbin/lighttpd /opt/sbin/etop-httpd
 rm -f /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp
 
 NEW_VER=$(get_ver "${WWW_DIR}/index.html")
-printf '{"ok":true,"version":"%s","message":"Обновлено с GitHub"}\n' "${NEW_VER:-0.0.6}"
+printf '{"ok":true,"version":"%s","message":"Обновлено с GitHub"}\n' "${NEW_VER:-0.0.7}"

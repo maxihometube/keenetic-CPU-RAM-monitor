@@ -1,6 +1,6 @@
 # Keenetic CPU & RAM Monitor
 
-![Version](https://img.shields.io/badge/version-0.0.6-blue)
+![Version](https://img.shields.io/badge/version-0.0.7-blue)
 ![Platform](https://img.shields.io/badge/platform-Keenetic%20%2B%20Entware-informational)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -64,6 +64,11 @@ curl -fsSL https://raw.githubusercontent.com/maxihometube/keenetic-CPU-RAM-monit
 ```
 
 ## История изменений
+
+### v0.0.7
+- Защита от сторонних `killall lighttpd` / `pkill -f lighttpd`: веб-сервер монитора запускается через симлинк `/opt/sbin/etop-httpd` с конфигом `/opt/var/run/entware-top.conf` (ссылка на `/opt/etc/lighttpd/entware-top.conf`), поэтому перезапуски других веб-панелей в Entware больше не останавливают монитор.
+- Защита от кэширования `index.html` в браузере: `cgi-bin/stats` отдаёт `ui_ver`, и при несовпадении версии с открытой страницей браузер автоматически перезагружается со сбросом кэша (`?v=...`).
+- В `cgi-bin/update` добавлен заголовок `Cache-Control: no-cache` при запросах к GitHub, а процесс `etop-httpd` добавлен в справочник подсказок.
 
 ### v0.0.6
 - Исправлен автозапуск и стабильность сервиса: PID-файл перенесён в `/opt/var/run/entware-top-web.pid`, в `S99entware-top-web` добавлено ожидание завершения процесса при `stop`/`restart`, включён лог ошибок в `/tmp/entware-top-error.log` (в RAM).

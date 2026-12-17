@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
-<title>Keenetic Monitor v0.0.6</title>
+<title>Keenetic Monitor v0.0.7</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M8 36h10l6-16 8 28 7-18 5 6h12' fill='none' stroke='%2334d399' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='52' cy='16' r='5' fill='%2338bdf8'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; }
@@ -162,7 +162,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Keenetic Monitor <span class="ver">v0.0.6</span></h1>
+    <h1>Keenetic Monitor <span class="ver">v0.0.7</span></h1>
     <div class="hdr-right">
       <div class="meta" id="status">Загрузка...</div>
       <button class="btn-icon" id="btn-refresh" onclick="manualRefresh()" title="Обновить данные сейчас" aria-label="Обновить данные сейчас">
@@ -368,10 +368,22 @@
 </div>
 
 <script>
+const UI_VER = '0.0.7';
+function reloadIfStale(serverVer) {
+  if (!serverVer || serverVer === UI_VER) return false;
+  try {
+    if (sessionStorage.getItem('etop_reloaded_ver') === serverVer) return false;
+    sessionStorage.setItem('etop_reloaded_ver', serverVer);
+  } catch (e) {}
+  window.location.replace(window.location.pathname + '?v=' + encodeURIComponent(serverVer) + '&t=' + Date.now());
+  return true;
+}
+
 const PROC_INFO = {
   ndm: "Главный управляющий демон KeeneticOS. Отвечает за маршрутизацию, Wi-Fi, фаервол, веб-интерфейс и USB.",
   nginx: "Встроенный веб-сервер и обратный прокси KeeneticOS (веб-интерфейс роутера и KeenDNS/CrazeDNS).",
-  lighttpd: "Лёгкий веб-сервер. В KeeneticOS обслуживает WebDAV/Captive Portal; в Entware — этот монитор или веб-сервисы.",
+  "etop-httpd": "Веб-сервер Keenetic CPU/RAM Monitor (симлинк на lighttpd для защиты от killall lighttpd).",
+  lighttpd: "Лёгкий веб-сервер. В KeeneticOS обслуживает WebDAV/Captive Portal; в Entware — веб-панели и сервисы.",
   transmissiond: "Торрент-клиент Transmission. Скачивает и раздаёт торренты на подключённый USB-накопитель.",
   https_dns_proxy: "Системный прокси DNS-over-HTTPS (DoH) для шифрования DNS-запросов.",
   stubby: "Системный прокси DNS-over-TLS (DoT) для шифрования DNS-запросов.",
@@ -662,6 +674,7 @@ async function checkUpdates() {
           <div class="upd-notes">${esc(notes)}</div>
         </details>`;
     } else {
+      if (reloadIfStale(info.local_ver)) return;
       bar.className = 'upd-bar open ok';
       bar.innerHTML = `
         <div class="upd-top">
@@ -990,6 +1003,7 @@ async function poll(forceExp) {
     const r = await fetch(url, { cache: 'no-store' });
     if (r.ok) {
       const data = await r.json();
+      if (reloadIfStale(data.ui_ver)) return;
       const cUsed = data.cpu_used_pct != null ? data.cpu_used_pct : data.total.cpu;
       const mUsed = data.mem_used_mb != null ? data.mem_used_mb : (data.mem_total_mb - data.mem_avail_mb);
       pushHist(hist.cpu, cUsed);
