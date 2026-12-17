@@ -130,4 +130,13 @@ fi
 rm -f /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp
 
 NEW_VER=$(get_ver "${WWW_DIR}/index.html")
-printf '{"ok":true,"version":"%s","message":"Обновлено с GitHub"}\n' "${NEW_VER:-0.0.7}"
+printf '{"ok":true,"version":"%s","restarting":true,"message":"Обновлено с GitHub, перезапуск сервиса..."}\n' "${NEW_VER:-0.0.7}"
+
+# Безопасный отложенный перезапуск веб-сервера в отдельной сессии (без удержания stdout CGI)
+if [ -x "$INIT_FILE" ]; then
+    if command -v setsid >/dev/null 2>&1; then
+        setsid sh -c "sleep 1; '$INIT_FILE' restart" </dev/null >/dev/null 2>&1 &
+    else
+        (trap '' HUP TERM; sleep 1; "$INIT_FILE" restart) </dev/null >/dev/null 2>&1 &
+    fi
+fi

@@ -702,10 +702,23 @@ async function installUpdate() {
     const r = await fetch('/cgi-bin/update?t=' + Date.now(), { method: 'POST', cache: 'no-store' });
     const res = await r.json();
     if (res.ok) {
-      if (ibtn) ibtn.textContent = 'Готово!';
-      setTimeout(() => {
-        window.location.replace(window.location.pathname + '?v=' + Date.now());
-      }, 450);
+      clearTimeout(timer);
+      const nextUrl = window.location.pathname + '?v=' + encodeURIComponent(res.version || UI_VER) + '&t=' + Date.now();
+      if (res.restarting) {
+        if (ibtn) ibtn.textContent = 'Перезапуск...';
+        await new Promise(resolve => setTimeout(resolve, 1800));
+        for (let i = 0; i < 12; i++) {
+          try {
+            const ping = await fetch('/cgi-bin/stats?t=' + Date.now(), { cache: 'no-store' });
+            if (ping.ok) break;
+          } catch (e) {}
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+        window.location.replace(nextUrl);
+      } else {
+        if (ibtn) ibtn.textContent = 'Готово!';
+        setTimeout(() => { window.location.replace(nextUrl); }, 450);
+      }
     } else {
       bar.className = 'upd-bar open err';
       bar.innerHTML = `<div class="upd-top"><span>Ошибка обновления: ${esc(res.error || 'неизвестная ошибка')}</span><button class="btn-ghost" onclick="hideUpdBar()">Скрыть</button></div>`;
