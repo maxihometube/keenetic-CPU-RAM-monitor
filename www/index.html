@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
-<title>Keenetic Monitor v0.0.9</title>
+<title>Keenetic Monitor v0.0.10</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M8 36h10l6-16 8 28 7-18 5 6h12' fill='none' stroke='%2334d399' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='52' cy='16' r='5' fill='%2338bdf8'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; }
@@ -24,9 +24,15 @@
   .btn-icon:hover { border-color: #38bdf8; color: #38bdf8; background: #1e2d45; }
   .btn-icon svg { width: 15px; height: 15px; display: block; }
   .btn-icon.spin svg { animation: etop-spin .65s linear infinite; }
+  .btn-icon.paused { border-color: #f59e0b; color: #fbbf24; background: rgba(245, 158, 11, 0.14); }
+  .btn-icon.paused:hover { border-color: #fbbf24; color: #fde68a; background: rgba(245, 158, 11, 0.24); }
+  .btn-icon .ico-play { display: none; }
+  .btn-icon.paused .ico-pause { display: none; }
+  .btn-icon.paused .ico-play { display: block; }
   @keyframes etop-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-  .ctrl { background: #162033; color: #cbd5e1; border: 1px solid #293852; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 13px; cursor: pointer; outline: none; transition: border-color .15s; }
+  .ctrl { background: #162033; color: #cbd5e1; border: 1px solid #293852; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 13px; cursor: pointer; outline: none; transition: border-color .15s, opacity .15s; }
   .ctrl:hover { border-color: #38bdf8; }
+  .ctrl.paused { opacity: 0.65; }
   .btn-upd { background: #162033; color: #38bdf8; border: 1px solid #293852; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; transition: background .15s, border-color .15s; }
   .btn-upd:hover { background: #1e2d45; border-color: #38bdf8; }
   .btn-upd:disabled { opacity: 0.6; cursor: wait; }
@@ -142,6 +148,10 @@
   tbody tr { cursor: pointer; transition: background .12s; }
   tbody tr:hover { background: #1d2b44; }
   tr:last-child td { border-bottom: none; }
+  tfoot td { padding: 8px 13px; font-size: 12.5px; border-top: 1px solid #23314a; border-bottom: none; background: #111b2e; color: #cbd5e1; }
+  tfoot tr.tfoot-kern td { background: #0f1829; color: #94a3b8; font-size: 12px; }
+  tfoot tr.tfoot-tot td { background: #162238; color: #f8fafc; font-weight: 700; border-top: 1px solid #334563; }
+  .tf-note { font-size: 11px; color: #64748b; font-weight: 400; }
   .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .proc-name { font-weight: 600; color: #f1f5f9; overflow-wrap: anywhere; }
   .proc-hint { display: inline-block; margin-left: 6px; font-size: 11px; color: #64748b; font-weight: 400; opacity: 0.75; }
@@ -173,7 +183,7 @@
   @media (max-width: 640px) {
     body { padding: 12px 10px; }
     h1 { font-size: 18px; }
-    .hdr-right { width: 100%; }
+    .hdr-right { width: 100%; gap: 6px; }
     .meta { width: 100%; }
     .btn-upd { flex: 1; text-align: center; padding: 0 10px; font-size: 12.5px; }
     .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -194,6 +204,8 @@
     .table-wrap { overflow-x: hidden; }
     table { min-width: 0; width: 100%; table-layout: fixed; }
     th, td { padding: 8px 6px; font-size: 12.5px; }
+    tfoot td { padding: 7px 6px; font-size: 12px; }
+    .tf-note { display: block; font-size: 10.5px; margin-top: 1px; }
     .col-pkg, .col-procs, .col-mpct, .bar-bg, .proc-hint { display: none; }
     th[data-col="cpu"], td.col-cpu { width: 64px; }
     th[data-col="mem_mb"], td.col-mem { width: 78px; }
@@ -205,7 +217,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Keenetic Monitor <span class="ver">v0.0.9</span><a class="gh-link" href="https://github.com/maxihometube/keenetic-CPU-RAM-monitor" target="_blank" rel="noopener noreferrer" title="Страница проекта на GitHub" aria-label="Страница проекта на GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a></h1>
+    <h1>Keenetic Monitor <span class="ver">v0.0.10</span><a class="gh-link" href="https://github.com/maxihometube/keenetic-CPU-RAM-monitor" target="_blank" rel="noopener noreferrer" title="Страница проекта на GitHub" aria-label="Страница проекта на GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a></h1>
     <div class="hdr-right">
       <div class="meta" id="status">Загрузка...</div>
       <button class="btn-icon" id="btn-refresh" onclick="manualRefresh()" title="Обновить данные сейчас" aria-label="Обновить данные сейчас">
@@ -214,11 +226,19 @@
           <polyline points="21 3 21 9 15 9"/>
         </svg>
       </button>
-      <select class="ctrl" id="interval-sel" onchange="setIntervalMs(this.value)" title="Интервал опроса">
+      <button class="btn-icon" id="btn-pause" onclick="togglePause()" title="Поставить автообновление на паузу" aria-label="Поставить автообновление на паузу" aria-pressed="false">
+        <svg class="ico-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <rect x="6" y="4" width="4" height="16" rx="1"/>
+          <rect x="14" y="4" width="4" height="16" rx="1"/>
+        </svg>
+        <svg class="ico-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <polygon points="7 4 20 12 7 20 7 4"/>
+        </svg>
+      </button>
+      <select class="ctrl" id="interval-sel" onchange="setIntervalMs(this.value)" title="Интервал автообновления">
         <option value="3000">3 сек</option>
         <option value="5000">5 сек</option>
         <option value="10000">10 сек</option>
-        <option value="0">Пауза</option>
       </select>
       <button class="btn-upd" id="btn-upd" onclick="checkUpdates()">Обновить Keenetic Monitor</button>
     </div>
@@ -234,7 +254,7 @@
       </div>
       <div class="val" id="tot-cpu">—</div>
       <div class="sub" id="sub-cpu">Entware: —</div>
-      <div class="sub-kern" id="sub-cpu-kern" title="Нагрузка ядра вне таблицы процессов: sirq — сетевые прерывания (NAT, Wi-Fi, NFQUEUE), irq — аппаратные прерывания, io — ожидание диска (USB/Swap)">sirq — · irq — · io —</div>
+      <div class="sub-kern" id="sub-cpu-kern" title="Баланс CPU: Процессы + sirq (сеть/NAT/Wi-Fi) + irq (железо) + проч. (короткоживущие процессы) = Занято. io (I/O Wait) — ожидание диска, не входит в Занято.">sirq — · irq — · проч. — · io —</div>
       <div class="card-foot">
         <div class="card-bar"><span id="bar-cpu" style="width:0%"></span></div>
         <div class="spark-wrap" id="spark-cpu-wrap" style="display:none">
@@ -248,7 +268,8 @@
     <div class="card">
       <div class="label"><span>ОЗУ (Занято / Свободно)</span></div>
       <div class="val ok" id="mem-used">—</div>
-      <div class="sub" id="mem-sub">Всего: — • Entware: —</div>
+      <div class="sub" id="mem-sub">Всего: — • Ent: — • OS: —</div>
+      <div class="sub-kern" id="mem-kern" title="Память ядра Linux вне процессов: Slab (кэш ядра), драйверы Wi-Fi/сети/USB, Shmem (/tmp), таблицы страниц">Ядро и буферы: —</div>
       <div class="card-foot">
         <div class="card-bar"><span id="bar-mem" style="width:0%"></span></div>
         <div class="spark-wrap" id="spark-mem-wrap" style="display:none">
@@ -438,6 +459,7 @@
         </tr>
       </thead>
       <tbody id="rows"></tbody>
+      <tfoot id="rows-foot"></tfoot>
     </table>
   </div>
 </div>
@@ -461,7 +483,7 @@
 </div>
 
 <script>
-const UI_VER = '0.0.9';
+const UI_VER = '0.0.10';
 function reloadIfStale(serverVer) {
   if (!serverVer || serverVer === UI_VER) return false;
   try {
@@ -533,7 +555,7 @@ function getProcDescription(a) {
 
 const VALID_COLS = ['name', 'pkg', 'procs', 'cpu', 'mem_mb', 'mem_pct'];
 const VALID_SRCS = ['all', 'entware', 'system'];
-const VALID_INTS = [0, 3000, 5000, 10000];
+const VALID_INTS = [3000, 5000, 10000];
 
 let sortKey = localStorage.getItem('etop_sort_key');
 if (!VALID_COLS.includes(sortKey)) sortKey = 'mem_mb';
@@ -544,12 +566,23 @@ if (sortDir !== 1 && sortDir !== -1) sortDir = -1;
 let filterSrc = localStorage.getItem('etop_filter');
 if (!VALID_SRCS.includes(filterSrc)) filterSrc = 'all';
 
+const savedPaused = localStorage.getItem('etop_paused');
+let isPaused = savedPaused === '1';
 let pollMs = parseInt(localStorage.getItem('etop_interval'), 10);
+if (pollMs === 0) {
+  if (savedPaused === null) {
+    isPaused = true;
+    localStorage.setItem('etop_paused', '1');
+  }
+  pollMs = 5000;
+  localStorage.setItem('etop_interval', '5000');
+}
 if (!VALID_INTS.includes(pollMs)) pollMs = 5000;
 
 let expOpen = localStorage.getItem('etop_exp_open') === '1';
 
 let lastData = null;
+let lastUpdateStr = '';
 let currentList = [];
 let timer = null;
 let inFlight = false;
@@ -942,16 +975,41 @@ function updateUIState() {
     th.classList.toggle('sorted', isSorted);
     th.querySelector('.arrow').textContent = isSorted ? (sortDir === -1 ? '▼' : '▲') : '';
   });
-  document.getElementById('interval-sel').value = String(pollMs);
+  const sel = document.getElementById('interval-sel');
+  if (sel) {
+    sel.value = String(pollMs);
+    sel.classList.toggle('paused', isPaused);
+  }
+  const pbtn = document.getElementById('btn-pause');
+  if (pbtn) {
+    pbtn.classList.toggle('paused', isPaused);
+    pbtn.setAttribute('aria-pressed', isPaused ? 'true' : 'false');
+    const lbl = isPaused ? 'Возобновить автообновление' : 'Поставить автообновление на паузу';
+    pbtn.title = lbl;
+    pbtn.setAttribute('aria-label', lbl);
+  }
 }
 
 function setIntervalMs(val) {
   pollMs = parseInt(val, 10);
   if (!VALID_INTS.includes(pollMs)) pollMs = 5000;
   localStorage.setItem('etop_interval', String(pollMs));
+  updateUIState();
   clearTimeout(timer);
-  if (pollMs === 0) {
-    document.getElementById('status').textContent = 'На паузе';
+  if (!isPaused && !document.hidden) {
+    poll(false);
+  }
+}
+
+function togglePause() {
+  isPaused = !isPaused;
+  localStorage.setItem('etop_paused', isPaused ? '1' : '0');
+  updateUIState();
+  clearTimeout(timer);
+  if (isPaused) {
+    document.getElementById('status').textContent = lastUpdateStr
+      ? ('На паузе (' + lastUpdateStr + ')')
+      : 'На паузе';
   } else if (!document.hidden) {
     poll(false);
   }
@@ -1264,25 +1322,33 @@ function render(d) {
   const metric = d.mem_metric || '~PSS';
   document.getElementById('th-mem').textContent = metric;
 
-  // CPU
-  const cpuUsed = d.cpu_used_pct != null ? d.cpu_used_pct : d.total.cpu;
-  const cpuFree = d.cpu_free_pct != null ? d.cpu_free_pct : Math.max(0, 100 - cpuUsed);
-  document.getElementById('tot-cpu').textContent = cpuUsed.toFixed(1) + '% / ' + cpuFree.toFixed(1) + '%';
-  document.getElementById('sub-cpu').textContent = 'Entware: ' + d.entware.cpu.toFixed(1) + '%';
+  // CPU (строгое схождение: Занято + Свободно = 100%, Процессы + sirq + irq + проч. = Занято)
+  const cpuUsed = Number(d.cpu_used_pct != null ? d.cpu_used_pct : d.total.cpu);
+  const cpuUsed1 = Math.min(100, Math.max(0, Math.round(cpuUsed * 10) / 10));
+  const cpuFree1 = Math.max(0, Math.round((100 - cpuUsed1) * 10) / 10);
+  const procCpu1 = Math.max(0, Math.round(Number(d.total.cpu || 0) * 10) / 10);
+  const entCpu1 = Math.min(procCpu1, Math.max(0, Math.round(Number(d.entware.cpu || 0) * 10) / 10));
+  const osCpu1 = Math.max(0, Math.round((procCpu1 - entCpu1) * 10) / 10);
+  const sirq = Math.max(0, Math.round(Number(d.cpu_sirq_pct || 0) * 10) / 10);
+  const irq = Math.max(0, Math.round(Number(d.cpu_irq_pct || 0) * 10) / 10);
+  const iow = Math.max(0, Math.round(Number(d.cpu_iowait_pct || 0) * 10) / 10);
+  const otherCpu = Math.max(0, Math.round((cpuUsed1 - procCpu1 - sirq - irq) * 10) / 10);
+
+  document.getElementById('tot-cpu').textContent = cpuUsed1.toFixed(1) + '% / ' + cpuFree1.toFixed(1) + '%';
+  document.getElementById('sub-cpu').textContent =
+    'Проц: ' + procCpu1.toFixed(1) + '% (Ent ' + entCpu1.toFixed(1) + '% • OS ' + osCpu1.toFixed(1) + '%)';
   const kernEl = document.getElementById('sub-cpu-kern');
   if (kernEl) {
-    const sirq = Number(d.cpu_sirq_pct || 0);
-    const irq = Number(d.cpu_irq_pct || 0);
-    const iow = Number(d.cpu_iowait_pct || 0);
     const kCls = (v, w, b) => v >= b ? 'k-bad' : v >= w ? 'k-warn' : '';
     kernEl.innerHTML =
       `<span class="${kCls(sirq, 15, 30)}">sirq ${sirq.toFixed(1)}%</span>` +
       `<span class="${kCls(irq, 10, 20)}">irq ${irq.toFixed(1)}%</span>` +
+      `<span class="${kCls(otherCpu, 15, 30)}">проч. ${otherCpu.toFixed(1)}%</span>` +
       `<span class="${kCls(iow, 10, 25)}">io ${iow.toFixed(1)}%</span>`;
   }
   const barCpu = document.getElementById('bar-cpu');
-  barCpu.style.width = Math.min(100, cpuUsed) + '%';
-  barCpu.className = cpuUsed >= 85 ? 'bad' : cpuUsed >= 65 ? 'warn' : '';
+  barCpu.style.width = Math.min(100, cpuUsed1) + '%';
+  barCpu.className = cpuUsed1 >= 85 ? 'bad' : cpuUsed1 >= 65 ? 'warn' : '';
 
   // Температура ЦП (только бейдж в карточке CPU и нижний график)
   const tempPill = document.getElementById('cpu-temp');
@@ -1295,15 +1361,37 @@ function render(d) {
     tempPill.style.display = 'none';
   }
 
-  // ОЗУ (строгое схождение Занято + Свободно = Всего после округления)
+  // ОЗУ (строгое схождение: Ent + OS + Ядро = Занято, Занято + Свободно = Всего)
   const memTotal = d.mem_total_mb || 512;
   const memUsed = d.mem_used_mb != null ? d.mem_used_mb : (memTotal - d.mem_avail_mb);
   const usedPct = memTotal > 0 ? (memUsed * 100 / memTotal) : 0;
   const memTotalRnd = Math.round(memTotal);
   const memUsedRnd = Math.min(memTotalRnd, Math.round(memUsed));
   const memAvailRnd = Math.max(0, memTotalRnd - memUsedRnd);
+  const entMemMb = Number(d.entware.mem_mb || 0);
+  const totProcMemMb = Number(d.total.mem_mb || 0);
+  const osMemMb = Math.max(0, totProcMemMb - entMemMb);
+  const entMemRnd = Math.round(entMemMb);
+  const osMemRnd = Math.round(osMemMb);
+  const kernMemRnd = memUsedRnd - entMemRnd - osMemRnd;
   document.getElementById('mem-used').textContent = memUsedRnd + ' / ' + memAvailRnd + ' МБ';
-  document.getElementById('mem-sub').textContent = 'Всего: ' + memTotalRnd + ' МБ • Ent: ' + Math.round(d.entware.mem_mb) + ' МБ';
+  document.getElementById('mem-sub').textContent =
+    'Всего: ' + memTotalRnd + ' • Ent: ' + entMemRnd + ' • OS: ' + osMemRnd + ' МБ';
+  const memKernEl = document.getElementById('mem-kern');
+  if (memKernEl) {
+    const slab = Number(d.mem_slab_mb || 0);
+    const sunrec = Number(d.mem_sunrec_mb || 0);
+    const shmem = Number(d.mem_shmem_mb || 0);
+    const pt = Number(d.mem_pt_mb || 0);
+    const tip = `Баланс ОЗУ: Ent (${entMemRnd}) + OS (${osMemRnd}) + Ядро (${kernMemRnd}) = ${memUsedRnd} МБ (из ${memTotalRnd} МБ).` +
+      (slab > 0 ? ` В ядре: Slab ${slab.toFixed(1)} МБ (неосвоб. ${sunrec.toFixed(1)} МБ), Shmem (/tmp) ${shmem.toFixed(1)} МБ, PageTables/стек ${pt.toFixed(1)} МБ, буферы драйверов.` : '');
+    memKernEl.title = tip;
+    if (kernMemRnd >= 0) {
+      memKernEl.textContent = 'Ядро и буферы: ' + kernMemRnd + ' МБ';
+    } else {
+      memKernEl.textContent = 'Общие библ. (' + metric + '): ' + kernMemRnd + ' МБ';
+    }
+  }
   const barMem = document.getElementById('bar-mem');
   barMem.style.width = Math.min(100, usedPct) + '%';
   barMem.className = usedPct >= 90 ? 'bad' : usedPct >= 78 ? 'warn' : '';
@@ -1388,10 +1476,65 @@ function render(d) {
     </tr>
   `).join('');
 
-  const tStr = new Date().toLocaleTimeString();
-  document.getElementById('status').textContent = pollMs > 0
-    ? ('Обновлено: ' + tStr)
-    : ('На паузе (' + tStr + ')');
+  const footEl = document.getElementById('rows-foot');
+  if (footEl) {
+    const fProcs = currentList.reduce((s, a) => s + Number(a.procs || 0), 0);
+    const fCpu = currentList.reduce((s, a) => s + Number(a.cpu || 0), 0);
+    const fMem = currentList.reduce((s, a) => s + Number(a.mem_mb || 0), 0);
+    const fMemPct = memTotal > 0 ? (fMem * 100 / memTotal) : 0;
+    if (filterSrc === 'all' && !q) {
+      const fCpu1 = Math.round(fCpu * 10) / 10;
+      const kCpu1 = Math.max(0, Math.round((cpuUsed1 - fCpu1) * 10) / 10);
+      const memUsed1 = Math.round(memUsed * 10) / 10;
+      const fMem1 = Math.round(fMem * 10) / 10;
+      const kMem1 = Math.round((memUsed1 - fMem1) * 10) / 10;
+      const usedPct1 = Math.round(usedPct * 10) / 10;
+      const fMemPct1 = Math.round(fMemPct * 10) / 10;
+      const kMemPct1 = Math.round((usedPct1 - fMemPct1) * 10) / 10;
+      const kNote = `sirq ${sirq.toFixed(1)}% + irq ${irq.toFixed(1)}% + проч. ${otherCpu.toFixed(1)}% · Slab/драйверы`;
+      footEl.innerHTML = `
+        <tr>
+          <td><b>Итого по процессам</b> <span class="tf-note">(Ent: ${entMemRnd} МБ, OS: ${osMemRnd} МБ)</span></td>
+          <td class="col-pkg"><span class="tf-note">${currentList.length} групп</span></td>
+          <td class="num col-procs">${fProcs}</td>
+          <td class="num col-cpu">${fCpu1.toFixed(1)}%</td>
+          <td class="num col-mem">${fMem1.toFixed(1)}</td>
+          <td class="num col-mpct">${fMemPct1.toFixed(1)}%</td>
+        </tr>
+        <tr class="tfoot-kern">
+          <td>Ядро и вне таблицы <span class="tf-note">(${kNote})</span></td>
+          <td class="col-pkg"><span class="tf-note">Linux kernel</span></td>
+          <td class="num col-procs">—</td>
+          <td class="num col-cpu">${kCpu1.toFixed(1)}%</td>
+          <td class="num col-mem">${kMem1.toFixed(1)}</td>
+          <td class="num col-mpct">${kMemPct1.toFixed(1)}%</td>
+        </tr>
+        <tr class="tfoot-tot">
+          <td>Всего занято системой</td>
+          <td class="col-pkg"><span class="tf-note">из ${memTotalRnd} МБ</span></td>
+          <td class="num col-procs">${fProcs}</td>
+          <td class="num col-cpu">${cpuUsed1.toFixed(1)}%</td>
+          <td class="num col-mem">${memUsed1.toFixed(1)}</td>
+          <td class="num col-mpct">${usedPct1.toFixed(1)}%</td>
+        </tr>`;
+    } else {
+      const lbl = filterSrc === 'entware' ? 'Итого (Entware)' : filterSrc === 'system' ? 'Итого (KeeneticOS)' : 'Итого по поиску';
+      footEl.innerHTML = `
+        <tr class="tfoot-tot">
+          <td>${lbl} <span class="tf-note">(${currentList.length} групп)</span></td>
+          <td class="col-pkg"></td>
+          <td class="num col-procs">${fProcs}</td>
+          <td class="num col-cpu">${fCpu.toFixed(1)}%</td>
+          <td class="num col-mem">${fMem.toFixed(2)}</td>
+          <td class="num col-mpct">${fMemPct.toFixed(1)}%</td>
+        </tr>`;
+    }
+  }
+
+  lastUpdateStr = new Date().toLocaleTimeString();
+  document.getElementById('status').textContent = !isPaused
+    ? ('Обновлено: ' + lastUpdateStr)
+    : ('На паузе (' + lastUpdateStr + ')');
 }
 
 async function poll(forceExp) {
@@ -1434,12 +1577,12 @@ async function poll(forceExp) {
     if (rbtn) rbtn.classList.remove('spin');
   }
   clearTimeout(timer);
-  if (!document.hidden && pollMs > 0) timer = setTimeout(() => poll(false), pollMs);
+  if (!document.hidden && !isPaused) timer = setTimeout(() => poll(false), pollMs);
 }
 
 document.addEventListener('visibilitychange', () => {
   clearTimeout(timer);
-  if (!document.hidden && pollMs > 0) poll(false);
+  if (!document.hidden && !isPaused) poll(false);
 });
 
 updateUIState();

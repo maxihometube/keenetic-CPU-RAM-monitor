@@ -94,10 +94,11 @@ esac
 PREV="/tmp/.etop_prev"
 PREV_NEW="/tmp/.etop_prev_$$"
 TMP_EXE="/tmp/.etop_exe_$$"
+TMP_IOW="/tmp/.etop_iow_$$"
 PKG_MAP="/tmp/.etop_pkg_map"
 ENV_CACHE="/tmp/.etop_env"
 EXP_CACHE="/tmp/.etop_exp"
-trap 'rm -f "$PREV_NEW" "$TMP_EXE" "${ENV_CACHE}_$$" "${EXP_CACHE}_$$" "${PKG_MAP}_$$" "/tmp/.etop_ev_cnt_$$"' EXIT
+trap 'rm -f "$PREV_NEW" "$TMP_EXE" "$TMP_IOW" "${ENV_CACHE}_$$" "${EXP_CACHE}_$$" "${PKG_MAP}_$$" "/tmp/.etop_ev_cnt_$$"' EXIT
 
 WANT_EXP=0
 FORCE_EXP=0
@@ -174,148 +175,6 @@ read NOW_UP _ < /proc/uptime 2>/dev/null
 NOW_UP=${NOW_UP%%.*}
 [ -z "$NOW_UP" ] && NOW_UP=0
 
-# Экспериментальные метрики собираем ТОЛЬКО если панель раскрыта (?exp=1)
-# Тяжёлые вызовы (ndmc, smartctl, dmesg, df) кэшируются на 20 секунд (или обновляются при force=1)
-EXP_WIFI24="null"
-EXP_WIFI5="null"
-EXP_USB_TEMP="null"
-EXP_USB_SRC="none"
-EXP_USB_ERR=0
-EXP_OOM_CNT=0
-EXP_OPT_USED=0
-EXP_OPT_TOT=0
-EXP_OPT_PCT=0
-EXP_TMP_USED=0
-EXP_TMP_TOT=0
-EXP_TMP_PCT=0
-EXP_LA1="0.00"
-EXP_LA5="0.00"
-EXP_LA15="0.00"
-EXP_CT_CNT="null"
-EXP_CT_MAX="null"
-EXP_CT_SRC="none"
-
-if [ "$WANT_EXP" = "1" ]; then
-    # Быстрые метрики из /proc (0 форков)
-    read EXP_LA1 EXP_LA5 EXP_LA15 _ < /proc/loadavg 2>/dev/null
-    [ -z "$EXP_LA1" ] && EXP_LA1="0.00"
-    [ -z "$EXP_LA5" ] && EXP_LA5="0.00"
-    [ -z "$EXP_LA15" ] && EXP_LA15="0.00"
-
-    # Проверяем, активен ли полноценный netfilter conntrack (лимит >= 100)
-    CT_KERNEL_OK=0
-    if [ -r /proc/sys/net/netfilter/nf_conntrack_count ] && [ -r /proc/sys/net/netfilter/nf_conntrack_max ]; then
-        read k_cnt < /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null
-        read k_max < /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null
-        case "$k_max" in
-            ''|*[!0-9]*) ;;
-            *)
-                if [ "$k_max" -ge 100 ] 2>/dev/null; then
-                    EXP_CT_CNT="$k_cnt"
-                    EXP_CT_MAX="$k_max"
-                    EXP_CT_SRC="conntrack"
-                    CT_KERNEL_OK=1
-                fi
-                ;;
-        esac
-    fi
-
-    # Проверяем кэш тяжёлых экспериментальных метрик (20 сек)
-    NEED_EXP_REFRESH=1
-    if [ "$FORCE_EXP" = "0" ] && [ -f "$EXP_CACHE" ]; then
-        . "$EXP_CACHE"
-        case "$EXP_TS" in
-            ''|*[!0-9]*) NEED_EXP_REFRESH=1 ;;
-            *)
-                EXP_AGE=$((NOW_UP - EXP_TS))
-                if [ "$EXP_AGE" -ge 0 ] && [ "$EXP_AGE" -lt 20 ]; then
-                    NEED_EXP_REFRESH=0
-                fi
-                ;;
-        esac
-    fi
-
-    if [ "$NEED_EXP_REFRESH" = "1" ]; then
-        EXP_WIFI24="null"
-        EXP_WIFI5="null"
-        EXP_NAT_CNT="null"
-        if command -v ndmc >/dev/null 2>&1; then
-            w0=$(ndmc -c "show interface WifiMaster0" 2>/dev/null | awk '/temperature:/ { gsub(/[^0-9.-]/, "", $2); if ($2 ~ /^-?[0-9]+(\.[0-9]+)?$/) { print $2; exit } }')
-            w1=$(ndmc -c "show interface WifiMaster1" 2>/dev/null | awk '/temperature:/ { gsub(/[^0-9.-]/, "", $2); if ($2 ~ /^-?[0-9]+(\.[0-9]+)?$/) { print $2; exit } }')
-            [ -n "$w0" ] && EXP_WIFI24="$w0"
-            [ -n "$w1" ] && EXP_WIFI5="$w1"
-
-            # На KeeneticOS без полноценного nf_conntrack считаем активные NAT-сессии через ndmc
-            if [ "$CT_KERNEL_OK" = "0" ]; then
-                nat_c=$(ndmc -c "show ip nat" 2>/dev/null | awk '$1 ~ /^(TCP|UDP|ICMP|GRE|ESP|SCTP|ICMPV6)$/ { c++ } END { print c + 0 }')
-                case "$nat_c" in ''|*[!0-9]*) ;; *) EXP_NAT_CNT="$nat_c" ;; esac
-            fi
-        fi
-
-        EXP_USB_TEMP="null"
-        EXP_USB_SRC="none"
-        if command -v smartctl >/dev/null 2>&1; then
-            for dev in /dev/sd[a-z]; do
-                [ -b "$dev" ] || continue
-                ut=$(smartctl -A -n standby "$dev" 2>/dev/null | awk '/Temperature_Celsius|Airflow_Temperature_Cel|Current Drive Temperature/ { for(i=NF;i>=1;i--) if($i ~ /^[0-9]+$/ && $i>0 && $i<120){print $i; exit} }')
-                if [ -z "$ut" ]; then
-                    ut=$(smartctl -d sat -A -n standby "$dev" 2>/dev/null | awk '/Temperature_Celsius|Airflow_Temperature_Cel|Current Drive Temperature/ { for(i=NF;i>=1;i--) if($i ~ /^[0-9]+$/ && $i>0 && $i<120){print $i; exit} }')
-                fi
-                case "$ut" in ''|*[!0-9]*) ;; *) EXP_USB_TEMP="$ut"; EXP_USB_SRC="smart"; break ;; esac
-            done
-        else
-            EXP_USB_SRC="no_smartctl"
-        fi
-
-        # Ошибки USB/FS и OOM в dmesg за один проход awk
-        read EXP_USB_ERR EXP_OOM_CNT << EOF_DMESG
-$(dmesg 2>/dev/null | awk 'BEGIN{io=0;ok=0;oh=0} { l=tolower($0); if (l ~ /i\/o error|ext4-fs error|blk_update_request|buffer i\/o|f2fs-fs error/) io++; if (l ~ /killed process/) ok++; else if (l ~ /out of memory/) oh++ } END { print io, (ok > 0 ? ok : oh) }')
-EOF_DMESG
-        [ -z "$EXP_USB_ERR" ] && EXP_USB_ERR=0
-        [ -z "$EXP_OOM_CNT" ] && EXP_OOM_CNT=0
-
-        # Заполненность /opt (USB) и /tmp (RAM)
-        OPT_DIR="/opt"
-        [ ! -d "$OPT_DIR" ] && OPT_DIR="/"
-        read EXP_OPT_TOT EXP_OPT_USED EXP_OPT_PCT << EOF_OPT
-$(df -k "$OPT_DIR" 2>/dev/null | awk 'END { if (NF>=5) { p=$(NF-1); gsub(/%/,"",p); print $(NF-4)+0, $(NF-3)+0, p+0 } else print 0, 0, 0 }')
-EOF_OPT
-        read EXP_TMP_TOT EXP_TMP_USED EXP_TMP_PCT << EOF_TMP
-$(df -k /tmp 2>/dev/null | awk 'END { if (NF>=5) { p=$(NF-1); gsub(/%/,"",p); print $(NF-4)+0, $(NF-3)+0, p+0 } else print 0, 0, 0 }')
-EOF_TMP
-        [ -z "$EXP_OPT_TOT" ] && EXP_OPT_TOT=0
-        [ -z "$EXP_OPT_USED" ] && EXP_OPT_USED=0
-        [ -z "$EXP_OPT_PCT" ] && EXP_OPT_PCT=0
-        [ -z "$EXP_TMP_TOT" ] && EXP_TMP_TOT=0
-        [ -z "$EXP_TMP_USED" ] && EXP_TMP_USED=0
-        [ -z "$EXP_TMP_PCT" ] && EXP_TMP_PCT=0
-
-        cat << EOF_EC > "${EXP_CACHE}_$$"
-EXP_TS=$NOW_UP
-EXP_WIFI24=$EXP_WIFI24
-EXP_WIFI5=$EXP_WIFI5
-EXP_NAT_CNT=$EXP_NAT_CNT
-EXP_USB_TEMP=$EXP_USB_TEMP
-EXP_USB_SRC=$EXP_USB_SRC
-EXP_USB_ERR=$EXP_USB_ERR
-EXP_OOM_CNT=$EXP_OOM_CNT
-EXP_OPT_TOT=$EXP_OPT_TOT
-EXP_OPT_USED=$EXP_OPT_USED
-EXP_OPT_PCT=$EXP_OPT_PCT
-EXP_TMP_TOT=$EXP_TMP_TOT
-EXP_TMP_USED=$EXP_TMP_USED
-EXP_TMP_PCT=$EXP_TMP_PCT
-EOF_EC
-        mv -f "${EXP_CACHE}_$$" "$EXP_CACHE"
-    fi
-
-    if [ "$CT_KERNEL_OK" = "0" ] && [ -n "$EXP_NAT_CNT" ] && [ "$EXP_NAT_CNT" != "null" ]; then
-        EXP_CT_CNT="$EXP_NAT_CNT"
-        EXP_CT_MAX="null"
-        EXP_CT_SRC="ndm_nat"
-    fi
-fi
-
 # Пересобираем компактную карту пакетов при отсутствии кэша, после opkg или обновления stats (0 форков в норме)
 if [ -f /opt/lib/opkg/status ]; then
     if [ ! -f "$PKG_MAP" ] || [ /opt/lib/opkg/status -nt "$PKG_MAP" ] || [ "$0" -nt "$PKG_MAP" ]; then
@@ -349,9 +208,19 @@ else
     esac
 fi
 
-if [ "$NEED_SLEEP" = "1" ]; then
-    printf '%s\n' /proc/[0-9]* | awk -v self="$$" '
+take_snapshot() {
+    printf '%s\n' /proc/[0-9]* | awk -v self="$$" -v oldf="$PREV" '
     BEGIN {
+        if (oldf != "") {
+            while ((getline line < oldf) > 0) {
+                split(line, t, "|")
+                if (t[1] == "P" && t[5] != "") {
+                    nc[t[2]] = t[5]
+                    ns[t[2]] = t[4]
+                }
+            }
+            close(oldf)
+        }
         if ((getline line < "/proc/uptime") > 0) {
             split(line, u)
             print "UP|" int(u[1])
@@ -377,17 +246,22 @@ if [ "$NEED_SLEEP" = "1" ]; then
             sub(/^.*\) /, "", s)
             split(s, a, " ")
             if (a[2] == self) { close(f); next }
-            print "P|" pid "|" (a[12] + a[13]) "|" a[20] "|"
+            cn = ((pid in nc) && ns[pid] == a[20]) ? nc[pid] : ""
+            print "P|" pid "|" (a[12] + a[13]) "|" a[20] "|" cn
         }
         close(f)
     }' > "$PREV_NEW"
     mv -f "$PREV_NEW" "$PREV"
+}
+
+if [ "$NEED_SLEEP" = "1" ]; then
+    take_snapshot
     sleep 1
 fi
 
 ls -l /proc/[0-9]*/exe 2>/dev/null > "$TMP_EXE"
 
-# Один проход по /proc: CPU, iowait, память (PSS или statm ~PSS), кэш python cmdline
+# Читаем счётчики журнала событий (0 форков при наличии кэша)
 EV_TOT=0
 EV_CRIT=0
 EV_NEW=""
@@ -412,7 +286,7 @@ if [ -z "$EV_NEW" ] || [ -z "$EV_NEW_CRIT" ]; then
             fi
         done
         read -r EV_TOT EV_CRIT EV_NEW EV_NEW_CRIT << EOF_EVC
-$({ [ -r /opt/var/log/entware-top-events.log ] && cat /opt/var/log/entware-top-events.log; [ -r /tmp/entware-top-events.log ] && cat /tmp/entware-top-events.log; } | awk -F'	' -v ack_ts="$ACK_TS" -v ack_at="$ACK_AT" '
+$({ [ -r /opt/var/log/entware-top-events.log ] && cat /opt/var/log/entware-top-events.log; [ -r /tmp/entware-top-events.log ] && cat /tmp/entware-top-events.log; } | awk -F'\t' -v ack_ts="$ACK_TS" -v ack_at="$ACK_AT" '
 BEGIN { tot=0; crit=0; nw=0; nwc=0; at_c=0 }
 NF >= 3 && $2 != "" {
     tot++
@@ -434,6 +308,7 @@ case "$EV_CRIT" in ''|*[!0-9]*) EV_CRIT=0 ;; esac
 case "$EV_NEW" in ''|*[!0-9]*) EV_NEW=0 ;; esac
 case "$EV_NEW_CRIT" in ''|*[!0-9]*) EV_NEW_CRIT=0 ;; esac
 
+# Один проход по /proc: CPU (до запуска тяжёлых EXP!), ОЗУ, процессы и /proc/meminfo
 printf '%s\n' /proc/[0-9]* | awk \
     -v self="$$" \
     -v ev_tot="$EV_TOT" \
@@ -441,36 +316,17 @@ printf '%s\n' /proc/[0-9]* | awk \
     -v ev_new="$EV_NEW" \
     -v ev_new_crit="$EV_NEW_CRIT" \
     -v page_kb="$PAGE_KB" \
-    -v cores="$CPU_CORES" \
     -v has_rollup="$HAS_ROLLUP" \
     -v has_smaps="$HAS_SMAPS" \
     -v cpu_temp="$CPU_TEMP" \
     -v want_exp="$WANT_EXP" \
-    -v e_w24="$EXP_WIFI24" \
-    -v e_w5="$EXP_WIFI5" \
-    -v e_la1="$EXP_LA1" \
-    -v e_la5="$EXP_LA5" \
-    -v e_la15="$EXP_LA15" \
-    -v e_ct_cnt="$EXP_CT_CNT" \
-    -v e_ct_max="$EXP_CT_MAX" \
-    -v e_ct_src="$EXP_CT_SRC" \
-    -v e_usb_t="$EXP_USB_TEMP" \
-    -v e_usb_src="$EXP_USB_SRC" \
-    -v e_usb_err="$EXP_USB_ERR" \
-    -v e_oom="$EXP_OOM_CNT" \
-    -v e_opt_tot="$EXP_OPT_TOT" \
-    -v e_opt_used="$EXP_OPT_USED" \
-    -v e_opt_pct="$EXP_OPT_PCT" \
-    -v e_tmp_tot="$EXP_TMP_TOT" \
-    -v e_tmp_used="$EXP_TMP_USED" \
-    -v e_tmp_pct="$EXP_TMP_PCT" \
-    -v pkgf="$PKG_MAP" \
+    -v iowf="$TMP_IOW" \
     -v prevf="$PREV" \
     -v prevnew="$PREV_NEW" \
-    -v exef="$TMP_EXE" '
-BEGIN {
+    -v exef="$TMP_EXE" \
+    -v pkgf="$PKG_MAP" \
+'BEGIN {
     used_pss = (has_rollup == 1 || has_smaps == 1) ? 1 : 0
-
     while ((getline line < pkgf) > 0) {
         split(line, p, "|")
         p2pkg[p[1]] = p[2]
@@ -543,6 +399,11 @@ BEGIN {
     sys_irq_pct = (dirq * 100.0) / dcpu
     sys_sirq_pct = (dsirq * 100.0) / dcpu
 
+    if (want_exp == 1 && iowf != "") {
+        printf "%.1f\n", sys_iow_pct > iowf
+        close(iowf)
+    }
+
     while ((getline line < "/proc/meminfo") > 0) {
         split(line, m)
         if (m[1] == "MemTotal:")     mtot = m[2] + 0
@@ -552,6 +413,11 @@ BEGIN {
         if (m[1] == "Cached:")       mcache = m[2] + 0
         if (m[1] == "SwapTotal:")    stot = m[2] + 0
         if (m[1] == "SwapFree:")     sfree = m[2] + 0
+        if (m[1] == "Slab:")         mslab = m[2] + 0
+        if (m[1] == "SUnreclaim:")   msunrec = m[2] + 0
+        if (m[1] == "Shmem:")        mshmem = m[2] + 0
+        if (m[1] == "PageTables:")   mpt = m[2] + 0
+        if (m[1] == "KernelStack:")  mkstack = m[2] + 0
     }
     close("/proc/meminfo")
     if (!has_ma) mavail = mfree + mbuf + mcache
@@ -679,7 +545,12 @@ END {
     tot_cpu = 0; tot_mem = 0; tot_cnt = 0
     ent_cpu = 0; ent_mem = 0; ent_cnt = 0
     metric = used_pss ? "PSS" : "~PSS"
-    printf "{\"ui_ver\":\"0.0.9\",\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_sirq_pct\":%.1f,\"cpu_irq_pct\":%.1f,\"cpu_iowait_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[", ev_tot + 0, ev_crit + 0, ev_new + 0, ev_new_crit + 0, metric, sys_cpu_used, sys_cpu_free, sys_sirq_pct, sys_irq_pct, sys_iow_pct, cpu_temp, mtot / 1024.0, mused / 1024.0, mavail / 1024.0, stot / 1024.0, sused / 1024.0, upsec
+    printf "{\"ui_ver\":\"0.0.10\",\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_sirq_pct\":%.1f,\"cpu_irq_pct\":%.1f,\"cpu_iowait_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"mem_slab_mb\":%.1f,\"mem_sunrec_mb\":%.1f,\"mem_shmem_mb\":%.1f,\"mem_pt_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[",
+        ev_tot + 0, ev_crit + 0, ev_new + 0, ev_new_crit + 0, metric,
+        sys_cpu_used, sys_cpu_free, sys_sirq_pct, sys_irq_pct, sys_iow_pct, cpu_temp,
+        mtot / 1024.0, mused / 1024.0, mavail / 1024.0,
+        mslab / 1024.0, msunrec / 1024.0, mshmem / 1024.0, (mpt + mkstack) / 1024.0,
+        stot / 1024.0, sused / 1024.0, upsec
     first = 1
     for (key in app_cnt) {
         split(key, k, "|")
@@ -709,13 +580,170 @@ END {
     }
     printf "],\"total\":{\"procs\":%d,\"procs_d\":%d,\"procs_z\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}", tot_cnt, d_cnt + 0, z_cnt + 0, tot_cpu, tot_mem / 1024.0, (mtot > 0 ? tot_mem * 100.0 / mtot : 0)
     printf ",\"entware\":{\"procs\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}", ent_cnt, ent_cpu, ent_mem / 1024.0, (mtot > 0 ? ent_mem * 100.0 / mtot : 0)
-    if (want_exp == 1) {
-        printf ",\"exp\":{\"wifi24_c\":%s,\"wifi5_c\":%s,\"la1\":%s,\"la5\":%s,\"la15\":%s,\"cores\":%d,\"ct_cnt\":%s,\"ct_max\":%s,\"ct_src\":\"%s\",\"usb_temp_c\":%s,\"usb_temp_src\":\"%s\",\"iowait_pct\":%.1f,\"usb_io_err\":%d,\"oom_cnt\":%d,\"opt_used_mb\":%.1f,\"opt_tot_mb\":%.1f,\"opt_pct\":%d,\"tmp_used_mb\":%.1f,\"tmp_tot_mb\":%.1f,\"tmp_pct\":%d}",
-            e_w24, e_w5, e_la1, e_la5, e_la15, cores, e_ct_cnt, e_ct_max, e_ct_src, e_usb_t, e_usb_src, sys_iow_pct, e_usb_err, e_oom,
-            e_opt_used / 1024.0, e_opt_tot / 1024.0, e_opt_pct,
-            e_tmp_used / 1024.0, e_tmp_tot / 1024.0, e_tmp_pct
-    }
-    printf "}\n"
+    if (want_exp != 1) printf "}\n"
 }'
 
 [ -f "$PREV_NEW" ] && mv -f "$PREV_NEW" "$PREV"
+
+# Экспериментальные метрики собираем ПОСЛЕ основного замера CPU, чтобы ndmc/smartctl/dmesg/df не искажали статистику
+if [ "$WANT_EXP" = "1" ]; then
+    EXP_WIFI24="null"
+    EXP_WIFI5="null"
+    EXP_USB_TEMP="null"
+    EXP_USB_SRC="none"
+    EXP_USB_ERR=0
+    EXP_OOM_CNT=0
+    EXP_OPT_USED=0
+    EXP_OPT_TOT=0
+    EXP_OPT_PCT=0
+    EXP_TMP_USED=0
+    EXP_TMP_TOT=0
+    EXP_TMP_PCT=0
+    EXP_LA1="0.00"
+    EXP_LA5="0.00"
+    EXP_LA15="0.00"
+    EXP_CT_CNT="null"
+    EXP_CT_MAX="null"
+    EXP_CT_SRC="none"
+    EXP_NAT_CNT="null"
+
+    read EXP_LA1 EXP_LA5 EXP_LA15 _ < /proc/loadavg 2>/dev/null
+    [ -z "$EXP_LA1" ] && EXP_LA1="0.00"
+    [ -z "$EXP_LA5" ] && EXP_LA5="0.00"
+    [ -z "$EXP_LA15" ] && EXP_LA15="0.00"
+
+    CT_KERNEL_OK=0
+    if [ -r /proc/sys/net/netfilter/nf_conntrack_count ] && [ -r /proc/sys/net/netfilter/nf_conntrack_max ]; then
+        read k_cnt < /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null
+        read k_max < /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null
+        case "$k_max" in
+            ''|*[!0-9]*) ;;
+            *)
+                if [ "$k_max" -ge 100 ] 2>/dev/null; then
+                    EXP_CT_CNT="$k_cnt"
+                    EXP_CT_MAX="$k_max"
+                    EXP_CT_SRC="conntrack"
+                    CT_KERNEL_OK=1
+                fi
+                ;;
+        esac
+    fi
+
+    NEED_EXP_REFRESH=1
+    if [ "$FORCE_EXP" = "0" ] && [ -f "$EXP_CACHE" ]; then
+        . "$EXP_CACHE"
+        case "$EXP_TS" in
+            ''|*[!0-9]*) NEED_EXP_REFRESH=1 ;;
+            *)
+                EXP_AGE=$((NOW_UP - EXP_TS))
+                if [ "$EXP_AGE" -ge 0 ] && [ "$EXP_AGE" -lt 20 ]; then
+                    NEED_EXP_REFRESH=0
+                fi
+                ;;
+        esac
+    fi
+
+    if [ "$NEED_EXP_REFRESH" = "1" ]; then
+        EXP_WIFI24="null"
+        EXP_WIFI5="null"
+        EXP_NAT_CNT="null"
+        if command -v ndmc >/dev/null 2>&1; then
+            w0=$(ndmc -c "show interface WifiMaster0" 2>/dev/null | awk '/temperature:/ { gsub(/[^0-9.-]/, "", $2); if ($2 ~ /^-?[0-9]+(\.[0-9]+)?$/) { print $2; exit } }')
+            w1=$(ndmc -c "show interface WifiMaster1" 2>/dev/null | awk '/temperature:/ { gsub(/[^0-9.-]/, "", $2); if ($2 ~ /^-?[0-9]+(\.[0-9]+)?$/) { print $2; exit } }')
+            [ -n "$w0" ] && EXP_WIFI24="$w0"
+            [ -n "$w1" ] && EXP_WIFI5="$w1"
+
+            if [ "$CT_KERNEL_OK" = "0" ]; then
+                nat_c=$(ndmc -c "show ip nat" 2>/dev/null | awk '$1 ~ /^(TCP|UDP|ICMP|GRE|ESP|SCTP|ICMPV6)$/ { c++ } END { print c + 0 }')
+                case "$nat_c" in ''|*[!0-9]*) ;; *) EXP_NAT_CNT="$nat_c" ;; esac
+            fi
+        fi
+
+        EXP_USB_TEMP="null"
+        EXP_USB_SRC="none"
+        if command -v smartctl >/dev/null 2>&1; then
+            for dev in /dev/sd[a-z]; do
+                [ -b "$dev" ] || continue
+                ut=$(smartctl -A -n standby "$dev" 2>/dev/null | awk '/Temperature_Celsius|Airflow_Temperature_Cel|Current Drive Temperature/ { for(i=NF;i>=1;i--) if($i ~ /^[0-9]+$/ && $i>0 && $i<120){print $i; exit} }')
+                if [ -z "$ut" ]; then
+                    ut=$(smartctl -d sat -A -n standby "$dev" 2>/dev/null | awk '/Temperature_Celsius|Airflow_Temperature_Cel|Current Drive Temperature/ { for(i=NF;i>=1;i--) if($i ~ /^[0-9]+$/ && $i>0 && $i<120){print $i; exit} }')
+                fi
+                case "$ut" in ''|*[!0-9]*) ;; *) EXP_USB_TEMP="$ut"; EXP_USB_SRC="smart"; break ;; esac
+            done
+        else
+            EXP_USB_SRC="no_smartctl"
+        fi
+
+        read EXP_USB_ERR EXP_OOM_CNT << EOF_DMESG
+$(dmesg 2>/dev/null | awk 'BEGIN{io=0;ok=0;oh=0} { l=tolower($0); if (l ~ /i\/o error|ext4-fs error|blk_update_request|buffer i\/o|f2fs-fs error/) io++; if (l ~ /killed process/) ok++; else if (l ~ /out of memory/) oh++ } END { print io, (ok > 0 ? ok : oh) }')
+EOF_DMESG
+        [ -z "$EXP_USB_ERR" ] && EXP_USB_ERR=0
+        [ -z "$EXP_OOM_CNT" ] && EXP_OOM_CNT=0
+
+        OPT_DIR="/opt"
+        [ ! -d "$OPT_DIR" ] && OPT_DIR="/"
+        read EXP_OPT_TOT EXP_OPT_USED EXP_OPT_PCT << EOF_OPT
+$(df -k "$OPT_DIR" 2>/dev/null | awk 'END { if (NF>=5) { p=$(NF-1); gsub(/%/,"",p); print $(NF-4)+0, $(NF-3)+0, p+0 } else print 0, 0, 0 }')
+EOF_OPT
+        read EXP_TMP_TOT EXP_TMP_USED EXP_TMP_PCT << EOF_TMP
+$(df -k /tmp 2>/dev/null | awk 'END { if (NF>=5) { p=$(NF-1); gsub(/%/,"",p); print $(NF-4)+0, $(NF-3)+0, p+0 } else print 0, 0, 0 }')
+EOF_TMP
+        [ -z "$EXP_OPT_TOT" ] && EXP_OPT_TOT=0
+        [ -z "$EXP_OPT_USED" ] && EXP_OPT_USED=0
+        [ -z "$EXP_OPT_PCT" ] && EXP_OPT_PCT=0
+        [ -z "$EXP_TMP_TOT" ] && EXP_TMP_TOT=0
+        [ -z "$EXP_TMP_USED" ] && EXP_TMP_USED=0
+        [ -z "$EXP_TMP_PCT" ] && EXP_TMP_PCT=0
+
+        cat << EOF_EC > "${EXP_CACHE}_$$"
+EXP_TS=$NOW_UP
+EXP_WIFI24=$EXP_WIFI24
+EXP_WIFI5=$EXP_WIFI5
+EXP_NAT_CNT=$EXP_NAT_CNT
+EXP_USB_TEMP=$EXP_USB_TEMP
+EXP_USB_SRC=$EXP_USB_SRC
+EXP_USB_ERR=$EXP_USB_ERR
+EXP_OOM_CNT=$EXP_OOM_CNT
+EXP_OPT_TOT=$EXP_OPT_TOT
+EXP_OPT_USED=$EXP_OPT_USED
+EXP_OPT_PCT=$EXP_OPT_PCT
+EXP_TMP_TOT=$EXP_TMP_TOT
+EXP_TMP_USED=$EXP_TMP_USED
+EXP_TMP_PCT=$EXP_TMP_PCT
+EOF_EC
+        mv -f "${EXP_CACHE}_$$" "$EXP_CACHE"
+    fi
+
+    if [ "$CT_KERNEL_OK" = "0" ] && [ -n "$EXP_NAT_CNT" ] && [ "$EXP_NAT_CNT" != "null" ]; then
+        EXP_CT_CNT="$EXP_NAT_CNT"
+        EXP_CT_MAX="null"
+        EXP_CT_SRC="ndm_nat"
+    fi
+
+    SYS_IOW_PCT="0.0"
+    [ -r "$TMP_IOW" ] && read -r SYS_IOW_PCT < "$TMP_IOW" 2>/dev/null
+    [ -z "$SYS_IOW_PCT" ] && SYS_IOW_PCT="0.0"
+
+    case "$EXP_OPT_USED" in ''|*[!0-9]*) EXP_OPT_USED=0 ;; esac
+    case "$EXP_OPT_TOT"  in ''|*[!0-9]*) EXP_OPT_TOT=0 ;; esac
+    case "$EXP_OPT_PCT"  in ''|*[!0-9]*) EXP_OPT_PCT=0 ;; esac
+    case "$EXP_TMP_USED" in ''|*[!0-9]*) EXP_TMP_USED=0 ;; esac
+    case "$EXP_TMP_TOT"  in ''|*[!0-9]*) EXP_TMP_TOT=0 ;; esac
+    case "$EXP_TMP_PCT"  in ''|*[!0-9]*) EXP_TMP_PCT=0 ;; esac
+    case "$EXP_USB_ERR"  in ''|*[!0-9]*) EXP_USB_ERR=0 ;; esac
+    case "$EXP_OOM_CNT"  in ''|*[!0-9]*) EXP_OOM_CNT=0 ;; esac
+    opt_u_mb="$((EXP_OPT_USED / 1024)).$((((EXP_OPT_USED % 1024) * 10) / 1024))"
+    opt_t_mb="$((EXP_OPT_TOT / 1024)).$((((EXP_OPT_TOT % 1024) * 10) / 1024))"
+    tmp_u_mb="$((EXP_TMP_USED / 1024)).$((((EXP_TMP_USED % 1024) * 10) / 1024))"
+    tmp_t_mb="$((EXP_TMP_TOT / 1024)).$((((EXP_TMP_TOT % 1024) * 10) / 1024))"
+    printf ',"exp":{"wifi24_c":%s,"wifi5_c":%s,"la1":%s,"la5":%s,"la15":%s,"cores":%s,"ct_cnt":%s,"ct_max":%s,"ct_src":"%s","usb_temp_c":%s,"usb_temp_src":"%s","iowait_pct":%s,"usb_io_err":%s,"oom_cnt":%s,"opt_used_mb":%s,"opt_tot_mb":%s,"opt_pct":%s,"tmp_used_mb":%s,"tmp_tot_mb":%s,"tmp_pct":%s}}\n' \
+        "$EXP_WIFI24" "$EXP_WIFI5" "$EXP_LA1" "$EXP_LA5" "$EXP_LA15" "$CPU_CORES" \
+        "$EXP_CT_CNT" "$EXP_CT_MAX" "$EXP_CT_SRC" "$EXP_USB_TEMP" "$EXP_USB_SRC" \
+        "$SYS_IOW_PCT" "$EXP_USB_ERR" "$EXP_OOM_CNT" \
+        "$opt_u_mb" "$opt_t_mb" "$EXP_OPT_PCT" "$tmp_u_mb" "$tmp_t_mb" "$EXP_TMP_PCT"
+
+    # Обновляем базовый снимок ПОСЛЕ тяжёлых EXP-команд, чтобы они не попали в следующий опрос CPU
+    if [ "$NEED_EXP_REFRESH" = "1" ]; then
+        take_snapshot
+    fi
+fi
