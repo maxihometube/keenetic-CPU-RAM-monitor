@@ -15,13 +15,49 @@ trap 'rm -rf "$TMP" "/tmp/.etop_ev_cnt_$$"' EXIT
 
 # Спец-действия из веб-интерфейса (только POST)
 case "$QUERY_STRING" in
+    *action=ack_events*)
+        if [ "$REQUEST_METHOD" != "POST" ]; then
+            printf '{"ok":false,"error":"Только POST-запрос"}\n'
+            exit 0
+        fi
+        LOG1="/opt/var/log/entware-top-events.log"
+        LOG2="/tmp/entware-top-events.log"
+        ACK1="/opt/var/log/entware-top-events.ack"
+        ACK2="/tmp/entware-top-events.ack"
+        IFS='|' read -r ET EC MAX_TS MAX_CNT << EOF_ACK
+$({ [ -r "$LOG1" ] && cat "$LOG1"; [ -r "$LOG2" ] && cat "$LOG2"; } | awk -F'	' '
+BEGIN { tot=0; crit=0; mts=""; mcnt=0 }
+NF >= 3 && $2 != "" {
+    tot++
+    if ($2 == "crit") crit++
+    if (mts == "" || $1 > mts) { mts = $1; mcnt = 1 }
+    else if ($1 == mts) { mcnt++ }
+}
+END { printf "%d|%d|%s|%d\n", tot, crit, mts, mcnt }')
+EOF_ACK
+        case "$ET" in ''|*[!0-9]*) ET=0 ;; esac
+        case "$EC" in ''|*[!0-9]*) EC=0 ;; esac
+        case "$MAX_CNT" in ''|*[!0-9]*) MAX_CNT=0 ;; esac
+        if [ -n "$MAX_TS" ]; then
+            mkdir -p /opt/var/log 2>/dev/null || true
+            if printf '%s\t%s\n' "$MAX_TS" "$MAX_CNT" > "${ACK1}_$$" 2>/dev/null && mv -f "${ACK1}_$$" "$ACK1" 2>/dev/null; then
+                rm -f "$ACK2" 2>/dev/null || true
+            else
+                rm -f "${ACK1}_$$" 2>/dev/null || true
+                printf '%s\t%s\n' "$MAX_TS" "$MAX_CNT" > "${ACK2}_$$" 2>/dev/null && mv -f "${ACK2}_$$" "$ACK2" 2>/dev/null || true
+            fi
+        fi
+        printf '%s %s 0 0\n' "$ET" "$EC" > "/tmp/.etop_ev_cnt_$$" 2>/dev/null && mv -f "/tmp/.etop_ev_cnt_$$" /tmp/.etop_ev_cnt 2>/dev/null
+        printf '{"ok":true,"ev_tot":%d,"ev_crit":%d,"ev_new":0,"ev_new_crit":0,"message":"Отмечено как прочитано"}\n' "$ET" "$EC"
+        exit 0
+        ;;
     *action=clear_events*)
         if [ "$REQUEST_METHOD" != "POST" ]; then
             printf '{"ok":false,"error":"Только POST-запрос"}\n'
             exit 0
         fi
-        rm -f /opt/var/log/entware-top-events.log /tmp/entware-top-events.log 2>/dev/null || true
-        printf '0 0\n' > "/tmp/.etop_ev_cnt_$$" 2>/dev/null && mv -f "/tmp/.etop_ev_cnt_$$" /tmp/.etop_ev_cnt 2>/dev/null
+        rm -f /opt/var/log/entware-top-events.log /tmp/entware-top-events.log /opt/var/log/entware-top-events.ack /tmp/entware-top-events.ack 2>/dev/null || true
+        printf '0 0 0 0\n' > "/tmp/.etop_ev_cnt_$$" 2>/dev/null && mv -f "/tmp/.etop_ev_cnt_$$" /tmp/.etop_ev_cnt 2>/dev/null
         printf '{"ok":true,"message":"Журнал очищен"}\n'
         exit 0
         ;;
@@ -145,7 +181,7 @@ if [ -f "$CONF_FILE" ]; then
     fi
 fi
 [ -x /opt/sbin/lighttpd ] && ln -sf /opt/sbin/lighttpd /opt/sbin/etop-httpd
-rm -f /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp /tmp/entware_pkg_map
+rm -f /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp /tmp/.etop_pkg_map /tmp/entware_pkg_map /tmp/.etop_ev_cnt
 
 NEW_VER=$(get_ver "${WWW_DIR}/index.html")
 printf '{"ok":true,"version":"%s","restarting":true,"message":"Обновлено с GitHub, перезапуск сервиса..."}\n' "${NEW_VER:-0.0.8}"

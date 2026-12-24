@@ -23,19 +23,45 @@ case "$QUERY_STRING" in
         fi
         LOG1="/opt/var/log/entware-top-events.log"
         LOG2="/tmp/entware-top-events.log"
+        ACK_TS=""
+        ACK_AT=0
+        for af in /opt/var/log/entware-top-events.ack /tmp/entware-top-events.ack; do
+            [ -r "$af" ] || continue
+            IFS='	' read -r ats aat < "$af" 2>/dev/null
+            case "$aat" in ''|*[!0-9]*) aat=0 ;; esac
+            if [ -n "$ats" ]; then
+                if [ -z "$ACK_TS" ] || awk -v a="$ats" -v b="$ACK_TS" -v na="$aat" -v nb="$ACK_AT" 'BEGIN { exit !(a > b || (a == b && na > nb)) }'; then
+                    ACK_TS="$ats"
+                    ACK_AT="$aat"
+                fi
+            fi
+        done
         {
             [ -r "$LOG1" ] && cat "$LOG1"
             [ -r "$LOG2" ] && cat "$LOG2"
-        } | awk -F'\t' -v mrun="$MON_RUN" '
+        } | awk -F'\t' -v mrun="$MON_RUN" -v ack_ts="$ACK_TS" -v ack_at="$ACK_AT" '
         function jesc(s) {
             gsub(/[\001-\037]/, " ", s)
             gsub(/\\/, "\\\\&", s)
             gsub(/"/, "\\\"", s)
             return s
         }
-        NF >= 3 {
+        NF >= 3 && $2 != "" {
             n++
             ts[n] = $1; lvl[n] = $2; code[n] = $3; val[n] = $4; ex[n] = $5
+            if ($2 == "crit") crit_tot++
+            u = 0
+            if (ack_ts == "" || $1 > ack_ts) {
+                u = 1
+            } else if ($1 == ack_ts) {
+                at_c++
+                if (at_c > ack_at) u = 1
+            }
+            unr[n] = u
+            if (u) {
+                nw_tot++
+                if ($2 == "crit") nw_crit++
+            }
             ord[n] = n
         }
         END {
@@ -49,14 +75,15 @@ case "$QUERY_STRING" in
                 }
                 ord[j + 1] = key
             }
-            printf "{\"ok\":true,\"monitor_running\":%s,\"events\":[", mrun
+            printf "{\"ok\":true,\"monitor_running\":%s,\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"events\":[",
+                mrun, n + 0, crit_tot + 0, nw_tot + 0, nw_crit + 0
             first = 1
             for (k = 1; k <= n; k++) {
                 i = ord[k]
                 if (!first) printf ","
                 first = 0
-                printf "{\"ts\":\"%s\",\"lvl\":\"%s\",\"code\":\"%s\",\"val\":\"%s\",\"extra\":\"%s\"}",
-                    jesc(ts[i]), jesc(lvl[i]), jesc(code[i]), jesc(val[i]), jesc(ex[i])
+                printf "{\"ts\":\"%s\",\"lvl\":\"%s\",\"code\":\"%s\",\"val\":\"%s\",\"extra\":\"%s\",\"unread\":%s}",
+                    jesc(ts[i]), jesc(lvl[i]), jesc(code[i]), jesc(val[i]), jesc(ex[i]), (unr[i] ? "true" : "false")
             }
             printf "]}\n"
         }'
@@ -67,7 +94,7 @@ esac
 PREV="/tmp/.etop_prev"
 PREV_NEW="/tmp/.etop_prev_$$"
 TMP_EXE="/tmp/.etop_exe_$$"
-PKG_MAP="/tmp/entware_pkg_map"
+PKG_MAP="/tmp/.etop_pkg_map"
 ENV_CACHE="/tmp/.etop_env"
 EXP_CACHE="/tmp/.etop_exp"
 trap 'rm -f "$PREV_NEW" "$TMP_EXE" "${ENV_CACHE}_$$" "${EXP_CACHE}_$$" "${PKG_MAP}_$$" "/tmp/.etop_ev_cnt_$$"' EXIT
@@ -289,18 +316,20 @@ EOF_EC
     fi
 fi
 
-# Обновляем компактную карту исполняемых файлов opkg только при изменении status (0 форков в норме)
+# Пересобираем компактную карту пакетов при отсутствии кэша, после opkg или обновления stats (0 форков в норме)
 if [ -f /opt/lib/opkg/status ]; then
-    if [ ! -f "$PKG_MAP" ] || [ /opt/lib/opkg/status -nt "$PKG_MAP" ]; then
+    if [ ! -f "$PKG_MAP" ] || [ /opt/lib/opkg/status -nt "$PKG_MAP" ] || [ "$0" -nt "$PKG_MAP" ]; then
         awk '$0 ~ /\/(s?bin|libexec)\// && $0 !~ /\/$/ {
             pkg = FILENAME
             sub(/^.*\//, "", pkg)
             sub(/\.list$/, "", pkg)
             print $0 "|" pkg
         }' /opt/lib/opkg/info/*.list > "${PKG_MAP}_$$" 2>/dev/null && mv -f "${PKG_MAP}_$$" "$PKG_MAP"
+        rm -f /tmp/entware_pkg_map
     fi
 else
     [ ! -f "$PKG_MAP" ] && touch "$PKG_MAP" 2>/dev/null || true
+    rm -f /tmp/entware_pkg_map
 fi
 
 # Проверка возраста кэша предыдущего снимка встроенным read (без форков)
@@ -359,27 +388,56 @@ ls -l /proc/[0-9]*/exe 2>/dev/null > "$TMP_EXE"
 # Один проход по /proc: CPU, iowait, память (PSS или statm ~PSS), кэш python cmdline
 EV_TOT=0
 EV_CRIT=0
+EV_NEW=""
+EV_NEW_CRIT=""
 EV_CNT_FILE="/tmp/.etop_ev_cnt"
 if [ -r "$EV_CNT_FILE" ]; then
-    read -r EV_TOT EV_CRIT < "$EV_CNT_FILE" 2>/dev/null
-elif [ -s /opt/var/log/entware-top-events.log ] || [ -s /tmp/entware-top-events.log ]; then
-    for lf in /opt/var/log/entware-top-events.log /tmp/entware-top-events.log; do
-        [ -s "$lf" ] || continue
-        while IFS='	' read -r _ elvl _; do
-            [ -z "$elvl" ] && continue
-            EV_TOT=$((EV_TOT + 1))
-            [ "$elvl" = "crit" ] && EV_CRIT=$((EV_CRIT + 1))
-        done < "$lf"
-    done
-    printf '%s %s\n' "$EV_TOT" "$EV_CRIT" > "${EV_CNT_FILE}_$$" 2>/dev/null && mv -f "${EV_CNT_FILE}_$$" "$EV_CNT_FILE" 2>/dev/null
+    read -r EV_TOT EV_CRIT EV_NEW EV_NEW_CRIT < "$EV_CNT_FILE" 2>/dev/null
+fi
+if [ -z "$EV_NEW" ] || [ -z "$EV_NEW_CRIT" ]; then
+    if [ -s /opt/var/log/entware-top-events.log ] || [ -s /tmp/entware-top-events.log ]; then
+        ACK_TS=""
+        ACK_AT=0
+        for af in /opt/var/log/entware-top-events.ack /tmp/entware-top-events.ack; do
+            [ -r "$af" ] || continue
+            IFS='	' read -r ats aat < "$af" 2>/dev/null
+            case "$aat" in ''|*[!0-9]*) aat=0 ;; esac
+            if [ -n "$ats" ]; then
+                if [ -z "$ACK_TS" ] || awk -v a="$ats" -v b="$ACK_TS" -v na="$aat" -v nb="$ACK_AT" 'BEGIN { exit !(a > b || (a == b && na > nb)) }'; then
+                    ACK_TS="$ats"
+                    ACK_AT="$aat"
+                fi
+            fi
+        done
+        read -r EV_TOT EV_CRIT EV_NEW EV_NEW_CRIT << EOF_EVC
+$({ [ -r /opt/var/log/entware-top-events.log ] && cat /opt/var/log/entware-top-events.log; [ -r /tmp/entware-top-events.log ] && cat /tmp/entware-top-events.log; } | awk -F'	' -v ack_ts="$ACK_TS" -v ack_at="$ACK_AT" '
+BEGIN { tot=0; crit=0; nw=0; nwc=0; at_c=0 }
+NF >= 3 && $2 != "" {
+    tot++
+    if ($2 == "crit") crit++
+    u = 0
+    if (ack_ts == "" || $1 > ack_ts) u = 1
+    else if ($1 == ack_ts) { at_c++; if (at_c > ack_at) u = 1 }
+    if (u) { nw++; if ($2 == "crit") nwc++ }
+}
+END { printf "%d %d %d %d\n", tot, crit, nw, nwc }')
+EOF_EVC
+    else
+        EV_TOT=0; EV_CRIT=0; EV_NEW=0; EV_NEW_CRIT=0
+    fi
+    printf '%s %s %s %s\n' "${EV_TOT:-0}" "${EV_CRIT:-0}" "${EV_NEW:-0}" "${EV_NEW_CRIT:-0}" > "${EV_CNT_FILE}_$$" 2>/dev/null && mv -f "${EV_CNT_FILE}_$$" "$EV_CNT_FILE" 2>/dev/null
 fi
 case "$EV_TOT" in ''|*[!0-9]*) EV_TOT=0 ;; esac
 case "$EV_CRIT" in ''|*[!0-9]*) EV_CRIT=0 ;; esac
+case "$EV_NEW" in ''|*[!0-9]*) EV_NEW=0 ;; esac
+case "$EV_NEW_CRIT" in ''|*[!0-9]*) EV_NEW_CRIT=0 ;; esac
 
 printf '%s\n' /proc/[0-9]* | awk \
     -v self="$$" \
     -v ev_tot="$EV_TOT" \
     -v ev_crit="$EV_CRIT" \
+    -v ev_new="$EV_NEW" \
+    -v ev_new_crit="$EV_NEW_CRIT" \
     -v page_kb="$PAGE_KB" \
     -v cores="$CPU_CORES" \
     -v has_rollup="$HAS_ROLLUP" \
@@ -603,7 +661,7 @@ END {
     tot_cpu = 0; tot_mem = 0; tot_cnt = 0
     ent_cpu = 0; ent_mem = 0; ent_cnt = 0
     metric = used_pss ? "PSS" : "~PSS"
-    printf "{\"ui_ver\":\"0.0.8\",\"ev_tot\":%d,\"ev_crit\":%d,\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[", ev_tot + 0, ev_crit + 0, metric, sys_cpu_used, sys_cpu_free, cpu_temp, mtot / 1024.0, mused / 1024.0, mavail / 1024.0, stot / 1024.0, sused / 1024.0, upsec
+    printf "{\"ui_ver\":\"0.0.8\",\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[", ev_tot + 0, ev_crit + 0, ev_new + 0, ev_new_crit + 0, metric, sys_cpu_used, sys_cpu_free, cpu_temp, mtot / 1024.0, mused / 1024.0, mavail / 1024.0, stot / 1024.0, sused / 1024.0, upsec
     first = 1
     for (key in app_cnt) {
         split(key, k, "|")

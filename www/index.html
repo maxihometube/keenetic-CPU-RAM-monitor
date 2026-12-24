@@ -107,6 +107,10 @@
   .ev-title-wrap { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
   .ev-title { font-size: 13.5px; font-weight: 600; color: #f1f5f9; }
   .ev-val { font-size: 11.5px; font-weight: 600; color: #e2e8f0; background: #162033; border: 1px solid #293852; padding: 1px 7px; border-radius: 5px; font-variant-numeric: tabular-nums; }
+  .ev-new-tag { font-size: 10px; font-weight: 700; color: #38bdf8; background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.35); padding: 1px 6px; border-radius: 999px; letter-spacing: 0.2px; }
+  .btn-ack { background: rgba(52,211,153,0.12); color: #34d399; border: 1px solid rgba(52,211,153,0.35); padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all .15s; }
+  .btn-ack:hover:not(:disabled) { background: rgba(52,211,153,0.22); border-color: #34d399; }
+  .btn-ack:disabled { opacity: 0.45; cursor: default; color: #94a3b8; background: #0f172a; border-color: #23314a; }
   .ev-time { font-size: 11.5px; color: #64748b; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .ev-desc { font-size: 12.5px; color: #cbd5e1; margin-top: 6px; line-height: 1.45; }
   .ev-extra { font-size: 11.5px; color: #94a3b8; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
@@ -378,6 +382,7 @@
           <button class="ev-fbtn" data-lvl="ok" onclick="setEvFilter('ok')">Восстановление</button>
         </div>
         <div class="ev-actions">
+          <button class="btn-ack" id="btn-ack-ev" onclick="ackEvents()" disabled>Прочитано</button>
           <button class="btn-ghost" onclick="loadEvents()">Обновить</button>
           <button class="btn-ghost" id="btn-copy-ev" onclick="copyEvents()">Копировать</button>
           <button class="btn-ghost" id="btn-clear-ev" onclick="clearEvents()">Очистить</button>
@@ -735,6 +740,7 @@ const LVL_PILL = { crit: 'bad', warn: 'warn', ok: '', info: 'mute' };
 let evCache = [];
 let evFilter = 'all';
 let evMonitorRunning = true;
+let evNewCnt = 0;
 let lastEvSig = '';
 
 const evBox = document.getElementById('ev-box');
@@ -751,20 +757,29 @@ function setEvFilter(lvl) {
   renderEvents();
 }
 
-function updateEvBadge(tot, crit) {
+function updateEvBadge(tot, crit, newCnt, newCrit) {
   const pill = document.getElementById('ev-pill');
-  if (!pill) return;
-  if (crit > 0) {
-    pill.textContent = `${crit} критич. (${tot})`;
-    pill.className = 'pill bad';
-  } else if (tot > 0) {
-    pill.textContent = `Событий: ${tot}`;
-    pill.className = 'pill warn';
-  } else {
-    pill.textContent = 'Ошибок нет';
-    pill.className = 'pill';
+  const ackBtn = document.getElementById('btn-ack-ev');
+  const nCnt = (newCnt != null) ? newCnt : tot;
+  const nCrit = (newCrit != null) ? newCrit : crit;
+  evNewCnt = nCnt;
+  if (ackBtn) ackBtn.disabled = (nCnt <= 0);
+  if (pill) {
+    if (nCrit > 0) {
+      pill.textContent = `${nCrit} критич. (${nCnt})`;
+      pill.className = 'pill bad';
+    } else if (nCnt > 0) {
+      pill.textContent = `Событий: ${nCnt}`;
+      pill.className = 'pill warn';
+    } else if (tot > 0) {
+      pill.textContent = 'Новых ошибок нет';
+      pill.className = 'pill';
+    } else {
+      pill.textContent = 'Ошибок нет';
+      pill.className = 'pill';
+    }
   }
-  const sig = `${tot}:${crit}`;
+  const sig = `${tot}:${crit}:${nCnt}:${nCrit}`;
   if (sig !== lastEvSig) {
     lastEvSig = sig;
     if (evBox.open) loadEvents();
@@ -813,6 +828,7 @@ function renderEvents() {
             <span class="pill ${pillCls}">${lvlText}</span>
             <span class="ev-title">${esc(d.title)}</span>
             ${ev.val ? `<span class="ev-val">${esc(ev.val)}</span>` : ''}
+            ${ev.unread ? '<span class="ev-new-tag">Новое</span>' : ''}
           </div>
           <span class="ev-time">${esc(ev.ts)}</span>
         </div>
@@ -831,12 +847,38 @@ async function loadEvents() {
     if (!res.ok) throw new Error(res.error || 'error');
     evCache = Array.isArray(res.events) ? res.events : [];
     evMonitorRunning = res.monitor_running !== false;
-    const critCnt = evCache.filter(e => e.lvl === 'crit').length;
-    lastEvSig = `${evCache.length}:${critCnt}`;
-    updateEvBadge(evCache.length, critCnt);
+    const totCnt = (res.ev_tot != null) ? Number(res.ev_tot) : evCache.length;
+    const critCnt = (res.ev_crit != null) ? Number(res.ev_crit) : evCache.filter(e => e.lvl === 'crit').length;
+    const newCnt = (res.ev_new != null) ? Number(res.ev_new) : evCache.filter(e => e.unread).length;
+    const newCrit = (res.ev_new_crit != null) ? Number(res.ev_new_crit) : evCache.filter(e => e.unread && e.lvl === 'crit').length;
+    lastEvSig = `${totCnt}:${critCnt}:${newCnt}:${newCrit}`;
+    updateEvBadge(totCnt, critCnt, newCnt, newCrit);
     renderEvents();
   } catch (e) {
     box.innerHTML = `<div class="ev-empty">Не удалось загрузить журнал событий.</div>`;
+  }
+}
+
+async function ackEvents() {
+  if (evNewCnt <= 0) return;
+  const btn = document.getElementById('btn-ack-ev');
+  if (btn) btn.disabled = true;
+  try {
+    const r = await fetch('/cgi-bin/update?action=ack_events&t=' + Date.now(), { method: 'POST', cache: 'no-store' });
+    const res = await r.json();
+    if (res.ok) {
+      evCache.forEach(ev => { ev.unread = false; });
+      const totCnt = (res.ev_tot != null) ? Number(res.ev_tot) : evCache.length;
+      const critCnt = (res.ev_crit != null) ? Number(res.ev_crit) : evCache.filter(e => e.lvl === 'crit').length;
+      lastEvSig = `${totCnt}:${critCnt}:0:0`;
+      updateEvBadge(totCnt, critCnt, 0, 0);
+      renderEvents();
+    } else if (btn) {
+      btn.disabled = false;
+    }
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    alert('Не удалось отметить события прочитанными');
   }
 }
 
@@ -850,8 +892,8 @@ async function clearEvents() {
     const res = await r.json();
     if (res.ok) {
       evCache = [];
-      lastEvSig = '0:0';
-      updateEvBadge(0, 0);
+      lastEvSig = '0:0:0:0';
+      updateEvBadge(0, 0, 0, 0);
       renderEvents();
     }
   } catch (e) {
@@ -1213,7 +1255,7 @@ function render(d) {
   d.total = d.total || { procs: 0, procs_d: 0, procs_z: 0, cpu: 0, mem_mb: 0 };
   d.entware = d.entware || { procs: 0, cpu: 0, mem_mb: 0 };
   d.apps = Array.isArray(d.apps) ? d.apps : [];
-  if (d.ev_tot != null) updateEvBadge(Number(d.ev_tot || 0), Number(d.ev_crit || 0));
+  if (d.ev_tot != null) updateEvBadge(Number(d.ev_tot || 0), Number(d.ev_crit || 0), d.ev_new != null ? Number(d.ev_new) : null, d.ev_new_crit != null ? Number(d.ev_new_crit) : null);
   const metric = d.mem_metric || '~PSS';
   document.getElementById('th-mem').textContent = metric;
 
