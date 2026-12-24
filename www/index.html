@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
-<title>Keenetic Monitor v0.0.11</title>
+<title>Keenetic Monitor v0.0.12</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M8 36h10l6-16 8 28 7-18 5 6h12' fill='none' stroke='%2334d399' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='52' cy='16' r='5' fill='%2338bdf8'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; }
@@ -160,6 +160,9 @@
   .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
   .badge-ent { background: rgba(167, 139, 250, 0.15); color: #c4b5fd; }
   .badge-sys { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
+  .badge-kern { background: rgba(56, 189, 248, 0.13); color: #7dd3fc; }
+  tbody tr.row-kern { background: rgba(56, 189, 248, 0.035); }
+  tbody tr.row-kern:hover { background: #1c2c46; }
   .bar-bg { width: 56px; height: 6px; background: #26344d; border-radius: 3px; display: inline-block; vertical-align: middle; margin-left: 8px; }
   .bar-fill { height: 100%; border-radius: 3px; background: #38bdf8; }
   .bar-mem { background: #34d399; }
@@ -220,7 +223,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Keenetic Monitor <span class="ver">v0.0.11</span><a class="gh-link" href="https://github.com/maxihometube/keenetic-CPU-RAM-monitor" target="_blank" rel="noopener noreferrer" title="Страница проекта на GitHub" aria-label="Страница проекта на GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a></h1>
+    <h1>Keenetic Monitor <span class="ver">v0.0.12</span><a class="gh-link" href="https://github.com/maxihometube/keenetic-CPU-RAM-monitor" target="_blank" rel="noopener noreferrer" title="Страница проекта на GitHub" aria-label="Страница проекта на GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a></h1>
     <div class="hdr-right">
       <div class="meta" id="status">Загрузка...</div>
       <button class="btn-icon" id="btn-refresh" onclick="manualRefresh()" title="Обновить данные сейчас" aria-label="Обновить данные сейчас">
@@ -257,7 +260,7 @@
       </div>
       <div class="val" id="tot-cpu">—</div>
       <div class="sub" id="sub-cpu">Entware: —</div>
-      <div class="sub-kern" id="sub-cpu-kern" title="Баланс CPU: Процессы (живые + их короткоживущие дочерние + новые) + sirq (сеть/NAT/Wi-Fi) + irq (железо) + вне табл. (отвязанные SIG_IGN) = Занято. io — ожидание диска.">sirq — · irq — · проч. — · io —</div>
+      <div class="sub-kern" id="sub-cpu-kern" title="Баланс CPU: Процессы (живые + дочерние + новые) + sirq/irq (прерывания) + fork/exec (короткие вызовы ядра) = Занято. Все статьи отображаются прямо в таблице ниже. io — ожидание диска.">sirq — · irq — · проч. — · io —</div>
       <div class="card-foot">
         <div class="card-bar"><span id="bar-cpu" style="width:0%"></span></div>
         <div class="spark-wrap" id="spark-cpu-wrap" style="display:none">
@@ -486,7 +489,7 @@
 </div>
 
 <script>
-const UI_VER = '0.0.11';
+const UI_VER = '0.0.12';
 function reloadIfStale(serverVer) {
   if (!serverVer || serverVer === UI_VER) return false;
   try {
@@ -537,6 +540,12 @@ function esc(s) {
 }
 
 function getProcDescription(a) {
+  if (a.kernType === 'irq') {
+    return "Нагрузка ядра Linux на обработку прерываний: sirq — программные прерывания (сетевые пакеты, NAT, Wi-Fi, Ethernet, очередь NFQUEUE при торрентах и активном трафике), irq — аппаратные прерывания оборудования. Ядро не привязывает эти тики к отдельным PID, поэтому они выведены отдельной строкой.";
+  }
+  if (a.kernType === 'fork') {
+    return "Накладные расходы ядра Linux на массовый запуск/завершение короткоживущих команд (fork/exec) и суб-тиковое округление (шаг таймера 10 мс в Linux 4.9), а также процессы с SIGCHLD=SIG_IGN. Растёт пропорционально активности shell-скриптов (например, d2k-fw-heal.sh, S99d2k, cron), запускающих десятки коротких утилит в секунду.";
+  }
   const base = a.name.split(' ')[0];
   if (a.name.startsWith('python3 (')) {
     const sc = a.name.slice(9, -1);
@@ -1066,16 +1075,25 @@ function openModal(idx) {
   const a = currentList[idx];
   if (!a) return;
   document.getElementById('m-title').textContent = a.name;
-  document.getElementById('m-badge').innerHTML = `<span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${esc(a.pkg)}</span>`;
+  const bCls = a.isKern ? 'badge-kern' : (a.src === 'entware' ? 'badge-ent' : 'badge-sys');
+  document.getElementById('m-badge').innerHTML = `<span class="badge ${bCls}">${esc(a.pkg)}</span>`;
   document.getElementById('m-desc').textContent = getProcDescription(a);
-  document.getElementById('m-procs').textContent = a.procs;
-  const mSelf = Number(a.cpu_self != null ? a.cpu_self : a.cpu);
-  const mChild = Number(a.cpu_child || 0);
-  document.getElementById('m-cpu').textContent = mChild >= 0.1
-    ? `${a.cpu.toFixed(1)}% (сам ${mSelf.toFixed(1)}% + дочерние ${mChild.toFixed(1)}%)`
-    : `${a.cpu.toFixed(1)}%`;
+  document.getElementById('m-procs').textContent = a.isKern ? '—' : a.procs;
+  if (a.kernType === 'irq') {
+    document.getElementById('m-cpu').textContent = `${a.cpu.toFixed(1)}% (sirq ${Number(a.k_sirq || 0).toFixed(1)}% + irq ${Number(a.k_irq || 0).toFixed(1)}%)`;
+  } else if (a.kernType === 'fork') {
+    document.getElementById('m-cpu').textContent = `${a.cpu.toFixed(1)}% (вне PID)`;
+  } else {
+    const mSelf = Number(a.cpu_self != null ? a.cpu_self : a.cpu);
+    const mChild = Number(a.cpu_child || 0);
+    document.getElementById('m-cpu').textContent = mChild >= 0.1
+      ? `${a.cpu.toFixed(1)}% (сам ${mSelf.toFixed(1)}% + дочерние ${mChild.toFixed(1)}%)`
+      : `${a.cpu.toFixed(1)}%`;
+  }
   document.getElementById('m-metric').textContent = (lastData && lastData.mem_metric) || '~PSS';
-  document.getElementById('m-mem').textContent = a.mem_mb.toFixed(2) + ' МБ (' + a.mem_pct.toFixed(1) + '%)';
+  document.getElementById('m-mem').textContent = a.isKern
+    ? '— (в ядре)'
+    : (a.mem_mb.toFixed(2) + ' МБ (' + a.mem_pct.toFixed(1) + '%)');
   document.getElementById('modal-bg').classList.add('open');
 }
 
@@ -1335,13 +1353,15 @@ function render(d) {
   const cpuUsed = Number(d.cpu_used_pct != null ? d.cpu_used_pct : d.total.cpu);
   const cpuUsed1 = Math.min(100, Math.max(0, Math.round(cpuUsed * 10) / 10));
   const cpuFree1 = Math.max(0, Math.round((100 - cpuUsed1) * 10) / 10);
-  const procCpu1 = Math.max(0, Math.round(Number(d.total.cpu || 0) * 10) / 10);
+  const rawAppsCpu = d.apps.reduce((s, a) => s + Number(a.cpu || 0), 0);
+  const procCpu1 = Math.max(0, Math.round(rawAppsCpu * 10) / 10);
   const entCpu1 = Math.min(procCpu1, Math.max(0, Math.round(Number(d.entware.cpu || 0) * 10) / 10));
   const osCpu1 = Math.max(0, Math.round((procCpu1 - entCpu1) * 10) / 10);
   const sirq = Math.max(0, Math.round(Number(d.cpu_sirq_pct || 0) * 10) / 10);
   const irq = Math.max(0, Math.round(Number(d.cpu_irq_pct || 0) * 10) / 10);
+  const irqTot1 = Math.round((sirq + irq) * 10) / 10;
   const iow = Math.max(0, Math.round(Number(d.cpu_iowait_pct || 0) * 10) / 10);
-  const otherCpu = Math.max(0, Math.round((cpuUsed1 - procCpu1 - sirq - irq) * 10) / 10);
+  const forkCpu1 = Math.max(0, Math.round((cpuUsed1 - procCpu1 - irqTot1) * 10) / 10);
 
   document.getElementById('tot-cpu').textContent = cpuUsed1.toFixed(1) + '% / ' + cpuFree1.toFixed(1) + '%';
   document.getElementById('sub-cpu').textContent =
@@ -1352,7 +1372,7 @@ function render(d) {
     kernEl.innerHTML =
       `<span class="${kCls(sirq, 15, 30)}">sirq ${sirq.toFixed(1)}%</span>` +
       `<span class="${kCls(irq, 10, 20)}">irq ${irq.toFixed(1)}%</span>` +
-      `<span class="${kCls(otherCpu, 15, 30)}">вне табл. ${otherCpu.toFixed(1)}%</span>` +
+      `<span class="${kCls(forkCpu1, 15, 30)}">fork/exec ${forkCpu1.toFixed(1)}%</span>` +
       `<span class="${kCls(iow, 10, 25)}">io ${iow.toFixed(1)}%</span>`;
   }
   const barCpu = document.getElementById('bar-cpu');
@@ -1462,7 +1482,38 @@ function render(d) {
   if (d.exp) renderExp(d.exp);
 
   const q = document.getElementById('search').value.trim().toLowerCase();
-  currentList = d.apps.filter(a => {
+  const baseRows = d.apps.slice();
+  if (filterSrc === 'all') {
+    if (irqTot1 >= 0.1) {
+      baseRows.push({
+        name: 'Ядро: прерывания (sirq + irq)',
+        pkg: 'Linux kernel',
+        src: 'kernel',
+        isKern: true,
+        kernType: 'irq',
+        procs: 0,
+        cpu: irqTot1,
+        k_sirq: sirq,
+        k_irq: irq,
+        mem_mb: 0,
+        mem_pct: 0
+      });
+    }
+    if (forkCpu1 >= 0.1) {
+      baseRows.push({
+        name: 'Ядро: короткие вызовы (fork/exec)',
+        pkg: 'Linux kernel',
+        src: 'kernel',
+        isKern: true,
+        kernType: 'fork',
+        procs: 0,
+        cpu: forkCpu1,
+        mem_mb: 0,
+        mem_pct: 0
+      });
+    }
+  }
+  currentList = baseRows.filter(a => {
     if (filterSrc !== 'all' && a.src !== filterSrc) return false;
     if (q && !a.name.toLowerCase().includes(q) && !a.pkg.toLowerCase().includes(q)) return false;
     return true;
@@ -1471,25 +1522,36 @@ function render(d) {
     return (typeof va === 'string' ? va.localeCompare(vb) : va - vb) * sortDir;
   });
 
-  document.getElementById('rows').innerHTML = currentList.map((a, idx) => `
-    <tr onclick="openModal(${idx})">
+  document.getElementById('rows').innerHTML = currentList.map((a, idx) => {
+    const bCls = a.isKern ? 'badge-kern' : (a.src === 'entware' ? 'badge-ent' : 'badge-sys');
+    let cpuSub = '';
+    if (a.kernType === 'irq') {
+      cpuSub = `<div class="cpu-sub${a.cpu >= 15 ? ' warn' : ''}" title="Программные (сеть/NAT/Wi-Fi): ${Number(a.k_sirq || 0).toFixed(1)}% · Аппаратные: ${Number(a.k_irq || 0).toFixed(1)}%">sirq ${Number(a.k_sirq || 0).toFixed(1)}% · irq ${Number(a.k_irq || 0).toFixed(1)}%</div>`;
+    } else if (a.kernType === 'fork') {
+      cpuSub = `<div class="cpu-sub${a.cpu >= 15 ? ' warn' : ''}" title="Суб-тиковый учёт коротких команд (шаг 10 мс в ядре Linux)">суб-тиковый учёт</div>`;
+    } else if (Number(a.cpu_child || 0) >= 0.1) {
+      cpuSub = `<div class="cpu-sub${Number(a.cpu_child) >= 10 ? ' warn' : ''}" title="Сам процесс: ${Number(a.cpu_self || 0).toFixed(1)}% + дочерние команды: ${Number(a.cpu_child).toFixed(1)}%">дочерние ${Number(a.cpu_child).toFixed(1)}%</div>`;
+    }
+    return `
+    <tr class="${a.isKern ? 'row-kern' : ''}" onclick="openModal(${idx})">
       <td>
         <span class="proc-name">${esc(a.name)}</span><span class="proc-hint">ⓘ</span>
-        <div class="proc-pkg-mob"><span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${esc(a.pkg)}</span></div>
+        <div class="proc-pkg-mob"><span class="badge ${bCls}">${esc(a.pkg)}</span></div>
       </td>
-      <td class="col-pkg"><span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${esc(a.pkg)}</span></td>
-      <td class="num col-procs">${a.procs}</td>
-      <td class="num col-cpu">${a.cpu.toFixed(1)}%<span class="bar-bg"><span class="bar-fill" style="width:${Math.min(100, a.cpu)}%"></span></span>${(Number(a.cpu_child || 0) >= 0.1) ? `<div class="cpu-sub${Number(a.cpu_child) >= 10 ? ' warn' : ''}" title="Сам процесс: ${Number(a.cpu_self || 0).toFixed(1)}% + дочерние команды: ${Number(a.cpu_child).toFixed(1)}%">дочерние ${Number(a.cpu_child).toFixed(1)}%</div>` : ''}</td>
-      <td class="num col-mem">${a.mem_mb.toFixed(2)}</td>
-      <td class="num col-mpct">${a.mem_pct.toFixed(1)}%<span class="bar-bg"><span class="bar-fill bar-mem" style="width:${Math.min(100, a.mem_pct)}%"></span></span></td>
-    </tr>
-  `).join('');
+      <td class="col-pkg"><span class="badge ${bCls}">${esc(a.pkg)}</span></td>
+      <td class="num col-procs">${a.isKern ? '—' : a.procs}</td>
+      <td class="num col-cpu">${a.cpu.toFixed(1)}%<span class="bar-bg"><span class="bar-fill" style="width:${Math.min(100, a.cpu)}%"></span></span>${cpuSub}</td>
+      <td class="num col-mem">${a.isKern ? '—' : a.mem_mb.toFixed(2)}</td>
+      <td class="num col-mpct">${a.isKern ? '—' : `${a.mem_pct.toFixed(1)}%<span class="bar-bg"><span class="bar-fill bar-mem" style="width:${Math.min(100, a.mem_pct)}%"></span></span>`}</td>
+    </tr>`;
+  }).join('');
 
   const footEl = document.getElementById('rows-foot');
   if (footEl) {
-    const fProcs = currentList.reduce((s, a) => s + Number(a.procs || 0), 0);
-    const fCpu = currentList.reduce((s, a) => s + Number(a.cpu || 0), 0);
-    const fMem = currentList.reduce((s, a) => s + Number(a.mem_mb || 0), 0);
+    const procRows = currentList.filter(a => !a.isKern);
+    const fProcs = procRows.reduce((s, a) => s + Number(a.procs || 0), 0);
+    const fCpu = procRows.reduce((s, a) => s + Number(a.cpu || 0), 0);
+    const fMem = procRows.reduce((s, a) => s + Number(a.mem_mb || 0), 0);
     const fMemPct = memTotal > 0 ? (fMem * 100 / memTotal) : 0;
     if (filterSrc === 'all' && !q) {
       const fCpu1 = Math.round(fCpu * 10) / 10;
@@ -1502,18 +1564,18 @@ function render(d) {
       const kMemPct1 = Math.round((usedPct1 - fMemPct1) * 10) / 10;
       const fChildCpu1 = Math.round(Number(d.total.cpu_child || 0) * 10) / 10;
       const procNote = (fChildCpu1 >= 0.1 ? `в т.ч. дочерние ${fChildCpu1.toFixed(1)}% • ` : '') + `Ent: ${entMemRnd} МБ, OS: ${osMemRnd} МБ`;
-      const kNote = `sirq ${sirq.toFixed(1)}% + irq ${irq.toFixed(1)}% + вне табл. ${otherCpu.toFixed(1)}% · Slab/драйверы`;
+      const kNote = `строки ядра выше (sirq/irq ${irqTot1.toFixed(1)}% + fork/exec ${forkCpu1.toFixed(1)}%) · ОЗУ: Slab/драйверы`;
       footEl.innerHTML = `
         <tr>
           <td><b>Итого по процессам</b> <span class="tf-note">(${procNote})</span></td>
-          <td class="col-pkg"><span class="tf-note">${currentList.length} групп</span></td>
+          <td class="col-pkg"><span class="tf-note">${procRows.length} групп</span></td>
           <td class="num col-procs">${fProcs}</td>
           <td class="num col-cpu">${fCpu1.toFixed(1)}%</td>
           <td class="num col-mem">${fMem1.toFixed(1)}</td>
           <td class="num col-mpct">${fMemPct1.toFixed(1)}%</td>
         </tr>
         <tr class="tfoot-kern">
-          <td>Ядро и вне таблицы <span class="tf-note">(${kNote})</span></td>
+          <td>Ядро Linux <span class="tf-note">(${kNote})</span></td>
           <td class="col-pkg"><span class="tf-note">Linux kernel</span></td>
           <td class="num col-procs">—</td>
           <td class="num col-cpu">${kCpu1.toFixed(1)}%</td>
@@ -1529,13 +1591,14 @@ function render(d) {
           <td class="num col-mpct">${usedPct1.toFixed(1)}%</td>
         </tr>`;
     } else {
+      const sCpu = currentList.reduce((s, a) => s + Number(a.cpu || 0), 0);
       const lbl = filterSrc === 'entware' ? 'Итого (Entware)' : filterSrc === 'system' ? 'Итого (KeeneticOS)' : 'Итого по поиску';
       footEl.innerHTML = `
         <tr class="tfoot-tot">
           <td>${lbl} <span class="tf-note">(${currentList.length} групп)</span></td>
           <td class="col-pkg"></td>
-          <td class="num col-procs">${fProcs}</td>
-          <td class="num col-cpu">${fCpu.toFixed(1)}%</td>
+          <td class="num col-procs">${fProcs || '—'}</td>
+          <td class="num col-cpu">${sCpu.toFixed(1)}%</td>
           <td class="num col-mem">${fMem.toFixed(2)}</td>
           <td class="num col-mpct">${fMemPct.toFixed(1)}%</td>
         </tr>`;

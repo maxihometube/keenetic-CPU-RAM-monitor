@@ -187,7 +187,6 @@ case "$NOW_FRAC" in
 esac
 NOW_FRAC=${NOW_FRAC#0}
 [ -z "$NOW_FRAC" ] && NOW_FRAC=0
-NOW_CS=$((NOW_UP * 100 + NOW_FRAC))
 
 # Пересобираем компактную карту пакетов при отсутствии кэша, после opkg или обновления stats (0 форков в норме)
 if [ -f /opt/lib/opkg/status ]; then
@@ -211,7 +210,7 @@ NEED_SLEEP=0
 if [ ! -f "$PREV" ]; then
     NEED_SLEEP=1
 else
-    IFS='|' read _ PREV_UP PREV_UP_TICKS _ < "$PREV" 2>/dev/null
+    IFS='|' read _ PREV_UP PREV_UP_TICKS PREV_UP_FRAC _ < "$PREV" 2>/dev/null
     case "$PREV_UP" in
         ''|*[!0-9]*) NEED_SLEEP=1 ;;
         *)
@@ -219,12 +218,14 @@ else
             if [ "$DIFF_UP" -gt 30 ] || [ "$DIFF_UP" -lt 0 ]; then
                 NEED_SLEEP=1
             else
-                case "$PREV_UP_TICKS" in
+                case "$PREV_UP_FRAC" in
                     ''|*[!0-9]*)
                         [ "$DIFF_UP" -lt 1 ] && NEED_SLEEP=1
                         ;;
                     *)
-                        DIFF_CS=$((NOW_CS - PREV_UP_TICKS))
+                        PREV_UP_FRAC=${PREV_UP_FRAC#0}
+                        [ -z "$PREV_UP_FRAC" ] && PREV_UP_FRAC=0
+                        DIFF_CS=$((DIFF_UP * 100 + NOW_FRAC - PREV_UP_FRAC))
                         if [ "$DIFF_CS" -lt 80 ] || [ "$DIFF_CS" -gt 3050 ]; then
                             NEED_SLEEP=1
                         fi
@@ -241,9 +242,10 @@ take_snapshot() {
         if (oldf != "") {
             while ((getline line < oldf) > 0) {
                 split(line, t, "|")
-                if (t[1] == "P" && t[5] != "") {
+                if (t[1] == "P" && (t[5] != "" || t[8] != "")) {
                     nc[t[2]] = t[5]
                     ns[t[2]] = t[4]
+                    nsrc[t[2]] = t[8]
                 }
             }
             close(oldf)
@@ -258,21 +260,24 @@ take_snapshot() {
             sub(/^.*\) /, "", s)
             split(s, a, " ")
             if (a[2] == self) { close(f); next }
-            cn = ((pid in nc) && ns[pid] == a[20]) ? nc[pid] : ""
-            out[++cnt] = "P|" pid "|" (a[12] + a[13]) "|" a[20] "|" cn "|" (a[14] + a[15]) "|" a[2]
+            cn = ((pid in ns) && ns[pid] == a[20]) ? nc[pid] : ""
+            cs = ((pid in ns) && ns[pid] == a[20]) ? nsrc[pid] : ""
+            out[++cnt] = "P|" pid "|" (a[12] + a[13]) "|" a[20] "|" cn "|" (a[14] + a[15]) "|" a[2] "|" cs
         }
         close(f)
     }
     END {
         # Читаем /proc/uptime и /proc/stat ПОСЛЕ обхода /proc, чтобы сам снимок не протекал в следующий интервал
-        upsec = 0; upticks = 0
+        upsec = 0; upticks = 0; upfrac = 0
         if ((getline line < "/proc/uptime") > 0) {
             split(line, u)
-            upsec = int(u[1])
+            up_cs = int(u[1] * 100 + 0.5)
+            upsec = int(up_cs / 100)
+            upfrac = up_cs % 100
             upticks = int(u[1] * clk + 0.5)
         }
         close("/proc/uptime")
-        print "UP|" upsec "|" upticks
+        print "UP|" upsec "|" upticks "|" upfrac
         if ((getline line < "/proc/stat") > 0) {
             n = split(line, c)
             tot = 0
@@ -398,6 +403,7 @@ printf '%s\n' /proc/[0-9]* | awk \
                 pp1[t[2]] = t[7]
                 has_c1 = 1
             }
+            if (t[8] != "") src_cache[t[2]] = t[8]
         }
     }
     close(prevf)
@@ -412,14 +418,16 @@ printf '%s\n' /proc/[0-9]* | awk \
     }
     close(exef)
 
-    upsec = 0; upticks = 0
+    upsec = 0; upticks = 0; upfrac = 0
     if ((getline line < "/proc/uptime") > 0) {
         split(line, u)
-        upsec = int(u[1])
+        up_cs = int(u[1] * 100 + 0.5)
+        upsec = int(up_cs / 100)
+        upfrac = up_cs % 100
         upticks = int(u[1] * clk + 0.5)
     }
     close("/proc/uptime")
-    print "UP|" upsec "|" upticks > prevnew
+    print "UP|" upsec "|" upticks "|" upfrac > prevnew
 
     if ((getline line < "/proc/stat") > 0) {
         n = split(line, c)
@@ -503,7 +511,7 @@ printf '%s\n' /proc/[0-9]* | awk \
         self_c = a[14] + a[15]
         self_st = a[20]
         extra_child[self_ppid] += self_t + self_c
-        print "P|" pid "|" self_t "|" self_st "||" self_c "|" self_ppid > prevnew
+        print "P|" pid "|" self_t "|" self_st "||" self_c "|" self_ppid "|" > prevnew
         next
     }
     if (a[2] == self) next
@@ -556,7 +564,7 @@ printf '%s\n' /proc/[0-9]* | awk \
         if ((pid in st1) && st1[pid] == pstart && (pid in name_cache)) {
             name = name_cache[pid]
             cached_n = name
-            if (src == "system" && name ~ /\/opt\//) src = "entware"
+            if (src == "system" && (((pid in src_cache) && src_cache[pid] == "e") || name ~ /\/opt\//)) src = "entware"
         } else {
             cmd_pipe = "tr \"\\0\" \" \" < /proc/" pid "/cmdline 2>/dev/null"
             cmd = ""
@@ -595,7 +603,8 @@ printf '%s\n' /proc/[0-9]* | awk \
         }
     }
 
-    print "P|" pid "|" t2 "|" pstart "|" cached_n "|" c2 "|" ppid > prevnew
+    cached_src = (src == "entware") ? "e" : ""
+    print "P|" pid "|" t2 "|" pstart "|" cached_n "|" c2 "|" ppid "|" cached_src > prevnew
 
     if (src == "entware") {
         pkg = "entware"
@@ -678,7 +687,7 @@ END {
     tot_mem = 0; tot_cnt = 0
     ent_cpu = 0; ent_mem = 0; ent_cnt = 0
     metric = used_pss ? "PSS" : "~PSS"
-    printf "{\"ui_ver\":\"0.0.11\",\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_sirq_pct\":%.1f,\"cpu_irq_pct\":%.1f,\"cpu_iowait_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"mem_slab_mb\":%.1f,\"mem_sunrec_mb\":%.1f,\"mem_shmem_mb\":%.1f,\"mem_pt_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[",
+    printf "{\"ui_ver\":\"0.0.12\",\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_sirq_pct\":%.1f,\"cpu_irq_pct\":%.1f,\"cpu_iowait_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"mem_slab_mb\":%.1f,\"mem_sunrec_mb\":%.1f,\"mem_shmem_mb\":%.1f,\"mem_pt_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[",
         ev_tot + 0, ev_crit + 0, ev_new + 0, ev_new_crit + 0, metric,
         sys_cpu_used, sys_cpu_free, sys_sirq_pct, sys_irq_pct, sys_iow_pct, cpu_temp,
         mtot / 1024.0, mused / 1024.0, mavail / 1024.0,
