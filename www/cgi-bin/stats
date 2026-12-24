@@ -112,9 +112,12 @@ esac
 # Кэшируем статичные параметры ядра один раз до перезагрузки роутера (атомарная запись)
 if [ ! -f "$ENV_CACHE" ]; then
     PAGE_KB=4
+    CLK_TCK=100
     if command -v getconf >/dev/null 2>&1; then
         PSZ=$(getconf PAGESIZE 2>/dev/null)
         [ -n "$PSZ" ] && [ "$PSZ" -gt 0 ] 2>/dev/null && PAGE_KB=$((PSZ / 1024))
+        CTK=$(getconf CLK_TCK 2>/dev/null)
+        [ -n "$CTK" ] && [ "$CTK" -gt 0 ] 2>/dev/null && CLK_TCK=$CTK
     fi
 
     CPU_CORES=$(awk '/^processor[[:space:]]*:/ { c++ } END { print (c > 0 ? c : 1) }' /proc/cpuinfo 2>/dev/null)
@@ -141,13 +144,14 @@ if [ ! -f "$ENV_CACHE" ]; then
     HAS_SMAPS=0
     [ "$HAS_ROLLUP" = "0" ] && [ -r /proc/self/smaps ] && HAS_SMAPS=1
 
-    printf 'PAGE_KB=%s\nCPU_CORES=%s\nTEMP_FILE=%s\nHAS_ROLLUP=%s\nHAS_SMAPS=%s\n' \
-        "$PAGE_KB" "$CPU_CORES" "$TEMP_FILE" "$HAS_ROLLUP" "$HAS_SMAPS" > "${ENV_CACHE}_$$"
+    printf 'PAGE_KB=%s\nCLK_TCK=%s\nCPU_CORES=%s\nTEMP_FILE=%s\nHAS_ROLLUP=%s\nHAS_SMAPS=%s\n' \
+        "$PAGE_KB" "$CLK_TCK" "$CPU_CORES" "$TEMP_FILE" "$HAS_ROLLUP" "$HAS_SMAPS" > "${ENV_CACHE}_$$"
     mv -f "${ENV_CACHE}_$$" "$ENV_CACHE"
 fi
 
 . "$ENV_CACHE"
 [ -z "$PAGE_KB" ] && PAGE_KB=4
+[ -z "$CLK_TCK" ] && CLK_TCK=100
 [ -z "$CPU_CORES" ] && CPU_CORES=1
 [ -z "$HAS_ROLLUP" ] && HAS_ROLLUP=0
 [ -z "$HAS_SMAPS" ] && HAS_SMAPS=0
@@ -170,10 +174,20 @@ if [ -n "$TEMP_FILE" ] && [ -r "$TEMP_FILE" ]; then
     esac
 fi
 
-# Читаем текущий uptime встроенным read
-read NOW_UP _ < /proc/uptime 2>/dev/null
-NOW_UP=${NOW_UP%%.*}
-[ -z "$NOW_UP" ] && NOW_UP=0
+# Читаем текущий uptime (секунды и сотые доли секунды) встроенным read
+read NOW_UP_RAW _ < /proc/uptime 2>/dev/null
+NOW_UP=${NOW_UP_RAW%%.*}
+NOW_FRAC=${NOW_UP_RAW#*.}
+[ "$NOW_FRAC" = "$NOW_UP_RAW" ] && NOW_FRAC="00"
+case "$NOW_UP" in ''|*[!0-9]*) NOW_UP=0 ;; esac
+case "$NOW_FRAC" in
+    [0-9]) NOW_FRAC="${NOW_FRAC}0" ;;
+    [0-9][0-9]) ;;
+    *) NOW_FRAC="00" ;;
+esac
+NOW_FRAC=${NOW_FRAC#0}
+[ -z "$NOW_FRAC" ] && NOW_FRAC=0
+NOW_CS=$((NOW_UP * 100 + NOW_FRAC))
 
 # Пересобираем компактную карту пакетов при отсутствии кэша, после opkg или обновления stats (0 форков в норме)
 if [ -f /opt/lib/opkg/status ]; then
@@ -192,24 +206,37 @@ else
 fi
 
 # Проверка возраста кэша предыдущего снимка встроенным read (без форков)
+# Защита как от устаревшего снимка (>30с), так и от слишком короткого окна (<0.8с)
 NEED_SLEEP=0
 if [ ! -f "$PREV" ]; then
     NEED_SLEEP=1
 else
-    IFS='|' read _ PREV_UP _ < "$PREV" 2>/dev/null
+    IFS='|' read _ PREV_UP PREV_UP_TICKS _ < "$PREV" 2>/dev/null
     case "$PREV_UP" in
         ''|*[!0-9]*) NEED_SLEEP=1 ;;
         *)
             DIFF_UP=$((NOW_UP - PREV_UP))
             if [ "$DIFF_UP" -gt 30 ] || [ "$DIFF_UP" -lt 0 ]; then
                 NEED_SLEEP=1
+            else
+                case "$PREV_UP_TICKS" in
+                    ''|*[!0-9]*)
+                        [ "$DIFF_UP" -lt 1 ] && NEED_SLEEP=1
+                        ;;
+                    *)
+                        DIFF_CS=$((NOW_CS - PREV_UP_TICKS))
+                        if [ "$DIFF_CS" -lt 80 ] || [ "$DIFF_CS" -gt 3050 ]; then
+                            NEED_SLEEP=1
+                        fi
+                        ;;
+                esac
             fi
             ;;
     esac
 fi
 
 take_snapshot() {
-    printf '%s\n' /proc/[0-9]* | awk -v self="$$" -v oldf="$PREV" '
+    printf '%s\n' /proc/[0-9]* | awk -v self="$$" -v oldf="$PREV" -v clk="$CLK_TCK" '
     BEGIN {
         if (oldf != "") {
             while ((getline line < oldf) > 0) {
@@ -221,11 +248,31 @@ take_snapshot() {
             }
             close(oldf)
         }
+        cnt = 0
+    }
+    {
+        pid = $0; sub(/^\/proc\//, "", pid)
+        if (pid == self) next
+        f = $0 "/stat"
+        if ((getline s < f) > 0) {
+            sub(/^.*\) /, "", s)
+            split(s, a, " ")
+            if (a[2] == self) { close(f); next }
+            cn = ((pid in nc) && ns[pid] == a[20]) ? nc[pid] : ""
+            out[++cnt] = "P|" pid "|" (a[12] + a[13]) "|" a[20] "|" cn "|" (a[14] + a[15]) "|" a[2]
+        }
+        close(f)
+    }
+    END {
+        # Читаем /proc/uptime и /proc/stat ПОСЛЕ обхода /proc, чтобы сам снимок не протекал в следующий интервал
+        upsec = 0; upticks = 0
         if ((getline line < "/proc/uptime") > 0) {
             split(line, u)
-            print "UP|" int(u[1])
+            upsec = int(u[1])
+            upticks = int(u[1] * clk + 0.5)
         }
         close("/proc/uptime")
+        print "UP|" upsec "|" upticks
         if ((getline line < "/proc/stat") > 0) {
             n = split(line, c)
             tot = 0
@@ -237,19 +284,7 @@ take_snapshot() {
             print "CPU|" tot "|" idle "|" iow "|" irq "|" sirq
         }
         close("/proc/stat")
-    }
-    {
-        pid = $0; sub(/^\/proc\//, "", pid)
-        if (pid == self) next
-        f = $0 "/stat"
-        if ((getline s < f) > 0) {
-            sub(/^.*\) /, "", s)
-            split(s, a, " ")
-            if (a[2] == self) { close(f); next }
-            cn = ((pid in nc) && ns[pid] == a[20]) ? nc[pid] : ""
-            print "P|" pid "|" (a[12] + a[13]) "|" a[20] "|" cn
-        }
-        close(f)
+        for (i = 1; i <= cnt; i++) print out[i]
     }' > "$PREV_NEW"
     mv -f "$PREV_NEW" "$PREV"
 }
@@ -308,9 +343,10 @@ case "$EV_CRIT" in ''|*[!0-9]*) EV_CRIT=0 ;; esac
 case "$EV_NEW" in ''|*[!0-9]*) EV_NEW=0 ;; esac
 case "$EV_NEW_CRIT" in ''|*[!0-9]*) EV_NEW_CRIT=0 ;; esac
 
-# Один проход по /proc: CPU (до запуска тяжёлых EXP!), ОЗУ, процессы и /proc/meminfo
+# Один проход по /proc: CPU (живые + короткоживущие дети + новые процессы), ОЗУ и /proc/meminfo
 printf '%s\n' /proc/[0-9]* | awk \
     -v self="$$" \
+    -v clk="$CLK_TCK" \
     -v ev_tot="$EV_TOT" \
     -v ev_crit="$EV_CRIT" \
     -v ev_new="$EV_NEW" \
@@ -335,9 +371,16 @@ printf '%s\n' /proc/[0-9]* | awk \
     }
     close(pkgf)
 
+    has_c1 = 0
+    has_up1 = 0
     while ((getline line < prevf) > 0) {
         split(line, t, "|")
-        if (t[1] == "CPU") {
+        if (t[1] == "UP") {
+            if (t[3] != "") {
+                up1_ticks = t[3] + 0
+                has_up1 = 1
+            }
+        } else if (t[1] == "CPU") {
             cpu1 = t[2] + 0
             idle1 = t[3] + 0
             iow1 = t[4] + 0
@@ -350,6 +393,11 @@ printf '%s\n' /proc/[0-9]* | awk \
             t1[t[2]] = t[3] + 0
             st1[t[2]] = t[4]
             if (t[5] != "") name_cache[t[2]] = t[5]
+            if (t[6] != "" && t[7] != "") {
+                c1[t[2]] = t[6] + 0
+                pp1[t[2]] = t[7]
+                has_c1 = 1
+            }
         }
     }
     close(prevf)
@@ -364,12 +412,14 @@ printf '%s\n' /proc/[0-9]* | awk \
     }
     close(exef)
 
+    upsec = 0; upticks = 0
     if ((getline line < "/proc/uptime") > 0) {
         split(line, u)
         upsec = int(u[1])
+        upticks = int(u[1] * clk + 0.5)
     }
     close("/proc/uptime")
-    print "UP|" upsec > prevnew
+    print "UP|" upsec "|" upticks > prevnew
 
     if ((getline line < "/proc/stat") > 0) {
         n = split(line, c)
@@ -382,6 +432,15 @@ printf '%s\n' /proc/[0-9]* | awk \
     }
     close("/proc/stat")
     print "CPU|" cpu2 "|" idle2 "|" iow2 "|" irq2 "|" sirq2 > prevnew
+
+    # Фиксируем собственный CPU awk до обхода /proc, чтобы точно отнести его к родителю (etop-httpd) без двойного счёта
+    awk_t_pre = 0
+    if ((getline ms < "/proc/self/stat") > 0) {
+        sub(/^.*\) /, "", ms)
+        split(ms, ma, " ")
+        awk_t_pre = ma[12] + ma[13]
+    }
+    close("/proc/self/stat")
 
     dcpu = cpu2 - cpu1; if (dcpu <= 0) dcpu = 1
     didle = idle2 - idle1; if (didle < 0) didle = 0; if (didle > dcpu) didle = dcpu
@@ -426,7 +485,6 @@ printf '%s\n' /proc/[0-9]* | awk \
 }
 {
     pid = $0; sub(/^\/proc\//, "", pid)
-    if (pid == self) next
 
     fstat = $0 "/stat"
     if ((getline s < fstat) <= 0) { close(fstat); next }
@@ -436,11 +494,26 @@ printf '%s\n' /proc/[0-9]* | awk \
     orig_name = s; sub(/\)[^)]*$/, "", orig_name)
     sub(/^.*\) /, "", s)
     split(s, a, " ")
+
+    # Сам скрипт stats и его дочерний awk не показываем отдельными мигающими строками,
+    # а честно относим их стартовое время ЦП к родителю (etop-httpd) и записываем в prevnew без двойного учёта
+    if (pid == self) {
+        self_ppid = a[2]
+        self_t = a[12] + a[13] + awk_t_pre
+        self_c = a[14] + a[15]
+        self_st = a[20]
+        extra_child[self_ppid] += self_t + self_c
+        print "P|" pid "|" self_t "|" self_st "||" self_c "|" self_ppid > prevnew
+        next
+    }
     if (a[2] == self) next
+
     if (a[1] == "D") d_cnt++
     else if (a[1] == "Z") z_cnt++
 
+    ppid = a[2]
     t2 = a[12] + a[13]
+    c2 = a[14] + a[15]
     pstart = a[20]
     prss = a[22] + 0
 
@@ -479,26 +552,38 @@ printf '%s\n' /proc/[0-9]* | awk \
 
     name = orig_name
     cached_n = ""
-    if (orig_name ~ /^python/) {
+    if (orig_name ~ /^python/ || orig_name ~ /^(sh|ash|bash|dash)$/) {
         if ((pid in st1) && st1[pid] == pstart && (pid in name_cache)) {
             name = name_cache[pid]
             cached_n = name
+            if (src == "system" && name ~ /\/opt\//) src = "entware"
         } else {
             cmd_pipe = "tr \"\\0\" \" \" < /proc/" pid "/cmdline 2>/dev/null"
             cmd = ""
             cmd_pipe | getline cmd
             close(cmd_pipe)
             if (cmd != "") {
+                if (src == "system" && cmd ~ /\/opt\//) src = "entware"
                 n = split(cmd, ca)
                 script = ""
                 for (i = 2; i <= n; i++) {
                     if (ca[i] == "") continue
-                    if (ca[i] == "-m" && i + 1 <= n) { script = "-m " ca[i+1]; break }
-                    if (ca[i] == "-c") { script = "-c"; break }
+                    if (orig_name ~ /^python/ && ca[i] == "-m" && i + 1 <= n) { script = "-m " ca[i+1]; break }
+                    if (ca[i] == "-c") {
+                        if (orig_name !~ /^python/ && i + 1 <= n) {
+                            c1s = ca[i+1]; sub(/^.*\//, "", c1s)
+                            if (length(c1s) > 18) c1s = substr(c1s, 1, 18)
+                            script = "-c " c1s
+                        } else {
+                            script = "-c"
+                        }
+                        break
+                    }
                     if (ca[i] ~ /^-/) continue
                     script = ca[i]
                     np = split(script, parts, "/")
-                    if (np >= 2) script = parts[np-1] "/" parts[np]
+                    if (orig_name ~ /^python/ && np >= 2) script = parts[np-1] "/" parts[np]
+                    else script = parts[np]
                     break
                 }
                 if (script != "") {
@@ -510,7 +595,7 @@ printf '%s\n' /proc/[0-9]* | awk \
         }
     }
 
-    print "P|" pid "|" t2 "|" pstart "|" cached_n > prevnew
+    print "P|" pid "|" t2 "|" pstart "|" cached_n "|" c2 "|" ppid > prevnew
 
     if (src == "entware") {
         pkg = "entware"
@@ -524,14 +609,13 @@ printf '%s\n' /proc/[0-9]* | awk \
         pkg = "KeeneticOS"
     }
 
-    dp = 0
-    if ((pid in t1) && st1[pid] == pstart) {
-        dp = t2 - t1[pid]
-        if (dp < 0) dp = 0
-    }
-
     key = name "|" pkg "|" src
-    app_cpu[key] += (dp * 100.0) / dcpu
+    live[pid] = 1
+    lt2[pid] = t2
+    lc2[pid] = c2
+    lst2[pid] = pstart
+    lkey[pid] = key
+
     if (used_pss) {
         app_mem[key] += mem_pss_kb
     } else {
@@ -542,10 +626,59 @@ printf '%s\n' /proc/[0-9]* | awk \
 }
 END {
     close(prevnew)
-    tot_cpu = 0; tot_mem = 0; tot_cnt = 0
+
+    # Учёт времени ЦП завершившихся процессов, которое ядро перенесло в cutime+cstime родителя:
+    # вычитаем накопленное ДО этого интервала время умерших потомков, чтобы осталась чистая дельта за текущий интервал
+    if (has_c1) {
+        for (dpid in t1) {
+            if (!(dpid in live) || st1[dpid] != lst2[dpid]) dead[dpid] = 1
+        }
+        for (dpid in dead) {
+            pp = pp1[dpid]
+            hops = 0
+            while ((pp in dead) && pp != "" && pp != "1" && hops < 16) {
+                pp = pp1[pp]
+                hops++
+            }
+            if (pp != "") dead_prev[pp] += t1[dpid] + c1[dpid]
+        }
+    }
+
+    max_busy = dcpu - didle - dsirq - dirq
+    if (max_busy < 0) max_busy = 0
+
+    for (pid in live) {
+        dp = 0
+        dc = 0
+        if ((pid in t1) && st1[pid] == lst2[pid]) {
+            dp = lt2[pid] - t1[pid]
+            if (dp < 0) dp = 0
+            if (has_c1) {
+                dc = (lc2[pid] - c1[pid]) - dead_prev[pid]
+                if (dc < 0) dc = 0
+                # Защита от скачка при усыновлении init-ом (PID 1) старого завершившегося процесса
+                if (dc > max_busy + 5) dc = 0
+            }
+        } else if (has_up1 && (lst2[pid] + 0 >= up1_ticks - 10)) {
+            # Новый процесс, стартовавший в этом интервале: учитываем весь его стартовый CPU сразу
+            dp = lt2[pid]
+            if (dp > dcpu) dp = dcpu
+            dc = lc2[pid]
+            if (dc > max_busy + 5) dc = 0
+        }
+        if (pid in extra_child) dc += extra_child[pid]
+
+        key = lkey[pid]
+        app_self_cpu[key] += (dp * 100.0) / dcpu
+        app_child_cpu[key] += (dc * 100.0) / dcpu
+        app_cpu[key] += ((dp + dc) * 100.0) / dcpu
+    }
+
+    tot_cpu = 0; tot_self_cpu = 0; tot_child_cpu = 0
+    tot_mem = 0; tot_cnt = 0
     ent_cpu = 0; ent_mem = 0; ent_cnt = 0
     metric = used_pss ? "PSS" : "~PSS"
-    printf "{\"ui_ver\":\"0.0.10\",\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_sirq_pct\":%.1f,\"cpu_irq_pct\":%.1f,\"cpu_iowait_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"mem_slab_mb\":%.1f,\"mem_sunrec_mb\":%.1f,\"mem_shmem_mb\":%.1f,\"mem_pt_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[",
+    printf "{\"ui_ver\":\"0.0.11\",\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_sirq_pct\":%.1f,\"cpu_irq_pct\":%.1f,\"cpu_iowait_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"mem_slab_mb\":%.1f,\"mem_sunrec_mb\":%.1f,\"mem_shmem_mb\":%.1f,\"mem_pt_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[",
         ev_tot + 0, ev_crit + 0, ev_new + 0, ev_new_crit + 0, metric,
         sys_cpu_used, sys_cpu_free, sys_sirq_pct, sys_irq_pct, sys_iow_pct, cpu_temp,
         mtot / 1024.0, mused / 1024.0, mavail / 1024.0,
@@ -566,6 +699,8 @@ END {
         mb = mkb / 1024.0
         mpct = (mtot > 0) ? (mkb * 100.0 / mtot) : 0
         tot_cpu += app_cpu[key]
+        tot_self_cpu += app_self_cpu[key]
+        tot_child_cpu += app_child_cpu[key]
         tot_mem += mkb
         tot_cnt += app_cnt[key]
         if (src == "entware") {
@@ -576,10 +711,13 @@ END {
 
         if (!first) printf ","
         first = 0
-        printf "{\"name\":\"%s\",\"pkg\":\"%s\",\"src\":\"%s\",\"procs\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}", name, pkg, src, app_cnt[key], app_cpu[key], mb, mpct
+        printf "{\"name\":\"%s\",\"pkg\":\"%s\",\"src\":\"%s\",\"procs\":%d,\"cpu\":%.1f,\"cpu_self\":%.1f,\"cpu_child\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}",
+            name, pkg, src, app_cnt[key], app_cpu[key], app_self_cpu[key], app_child_cpu[key], mb, mpct
     }
-    printf "],\"total\":{\"procs\":%d,\"procs_d\":%d,\"procs_z\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}", tot_cnt, d_cnt + 0, z_cnt + 0, tot_cpu, tot_mem / 1024.0, (mtot > 0 ? tot_mem * 100.0 / mtot : 0)
-    printf ",\"entware\":{\"procs\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}", ent_cnt, ent_cpu, ent_mem / 1024.0, (mtot > 0 ? ent_mem * 100.0 / mtot : 0)
+    printf "],\"total\":{\"procs\":%d,\"procs_d\":%d,\"procs_z\":%d,\"cpu\":%.1f,\"cpu_self\":%.1f,\"cpu_child\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}",
+        tot_cnt, d_cnt + 0, z_cnt + 0, tot_cpu, tot_self_cpu, tot_child_cpu, tot_mem / 1024.0, (mtot > 0 ? tot_mem * 100.0 / mtot : 0)
+    printf ",\"entware\":{\"procs\":%d,\"cpu\":%.1f,\"mem_mb\":%.2f,\"mem_pct\":%.1f}",
+        ent_cnt, ent_cpu, ent_mem / 1024.0, (mtot > 0 ? ent_mem * 100.0 / mtot : 0)
     if (want_exp != 1) printf "}\n"
 }'
 

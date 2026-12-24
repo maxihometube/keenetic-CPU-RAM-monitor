@@ -1,6 +1,6 @@
 # Keenetic CPU & RAM Monitor
 
-![Version](https://img.shields.io/badge/version-0.0.10-blue)
+![Version](https://img.shields.io/badge/version-0.0.11-blue)
 ![Platform](https://img.shields.io/badge/platform-Keenetic%20%2B%20Entware-informational)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -65,6 +65,11 @@ curl -fsSL https://raw.githubusercontent.com/maxihometube/keenetic-CPU-RAM-monit
 ```
 
 ## История изменений
+
+### v0.0.11
+- **Полная прозрачность CPU — учёт короткоживущих дочерних и новых процессов:** `stats` теперь считает чистую дельту `cutime + cstime` каждого процесса (с вычетом накопленного времени завершившихся потомков и защитой от скачков при усыновлении `init`), а также сразу засчитывает стартовый CPU новых процессов. В колонке `CPU (%)` и карточке процесса отображается доля `дети X%`, так что сразу видно, какой сервис порождает нагрузку.
+- **Имена shell-скриптов:** процессы `sh`/`ash`/`bash`/`dash` теперь расшифровываются по имени скрипта из `/proc/PID/cmdline` (например, `sh (S99entware-top-web)`) с кэшированием в `/tmp/.etop_prev` за 0 лишних форков.
+- **Точность коротких окон:** добавлена защита от опросов чаще 0.8 сек, чтение `/proc/stat` в конце базового снимка `take_snapshot` и честный учёт накладных расходов CGI на родителе `etop-httpd` без двойного счёта.
 
 ### v0.0.10
 - Исправлено самоизмерение CPU: тяжёлые команды «Экспериментальных метрик» (`ndmc`, `smartctl`, `dmesg`, `df`) теперь выполняются после замера CPU с обновлением базового снимка `/tmp/.etop_prev` — устранены фантомные всплески 25–55% при ручном обновлении и каждые 20 сек на графике.
