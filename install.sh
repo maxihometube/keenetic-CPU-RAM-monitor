@@ -43,7 +43,7 @@ else
 fi
 
 chmod +x "${WWW_DIR}/cgi-bin/stats" "${WWW_DIR}/cgi-bin/update" "$INIT_FILE"
-rm -f /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp
+rm -f /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp /tmp/entware_pkg_map
 
 echo "==> Запуск сервиса..."
 "$INIT_FILE" restart

@@ -70,7 +70,7 @@ TMP_EXE="/tmp/.etop_exe_$$"
 PKG_MAP="/tmp/entware_pkg_map"
 ENV_CACHE="/tmp/.etop_env"
 EXP_CACHE="/tmp/.etop_exp"
-trap 'rm -f "$PREV_NEW" "$TMP_EXE" "${ENV_CACHE}_$$" "${EXP_CACHE}_$$" "/tmp/.etop_ev_cnt_$$"' EXIT
+trap 'rm -f "$PREV_NEW" "$TMP_EXE" "${ENV_CACHE}_$$" "${EXP_CACHE}_$$" "${PKG_MAP}_$$" "/tmp/.etop_ev_cnt_$$"' EXIT
 
 WANT_EXP=0
 FORCE_EXP=0
@@ -289,18 +289,18 @@ EOF_EC
     fi
 fi
 
-# Обновляем карту пакетов opkg только при изменении status
+# Обновляем компактную карту исполняемых файлов opkg только при изменении status (0 форков в норме)
 if [ -f /opt/lib/opkg/status ]; then
-    if [ ! -f "$PKG_MAP" ] || [ -n "$(find /opt/lib/opkg/status -newer "$PKG_MAP" 2>/dev/null)" ]; then
-        awk '{
+    if [ ! -f "$PKG_MAP" ] || [ /opt/lib/opkg/status -nt "$PKG_MAP" ]; then
+        awk '$0 ~ /\/(s?bin|libexec)\// && $0 !~ /\/$/ {
             pkg = FILENAME
             sub(/^.*\//, "", pkg)
             sub(/\.list$/, "", pkg)
             print $0 "|" pkg
-        }' /opt/lib/opkg/info/*.list > "$PKG_MAP" 2>/dev/null
+        }' /opt/lib/opkg/info/*.list > "${PKG_MAP}_$$" 2>/dev/null && mv -f "${PKG_MAP}_$$" "$PKG_MAP"
     fi
 else
-    [ ! -f "$PKG_MAP" ] && : > "$PKG_MAP"
+    [ ! -f "$PKG_MAP" ] && touch "$PKG_MAP" 2>/dev/null || true
 fi
 
 # Проверка возраста кэша предыдущего снимка встроенным read (без форков)
@@ -415,7 +415,7 @@ BEGIN {
         split(line, p, "|")
         p2pkg[p[1]] = p[2]
         base = p[1]; sub(/^.*\//, "", base)
-        if (p[1] ~ /\/(s?bin)\// && !(base in b2pkg)) b2pkg[base] = p[2]
+        if (p[1] ~ /\/(s?bin|libexec)\// && !(base in b2pkg)) b2pkg[base] = p[2]
     }
     close(pkgf)
 

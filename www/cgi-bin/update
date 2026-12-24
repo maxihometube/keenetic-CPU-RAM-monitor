@@ -145,7 +145,7 @@ if [ -f "$CONF_FILE" ]; then
     fi
 fi
 [ -x /opt/sbin/lighttpd ] && ln -sf /opt/sbin/lighttpd /opt/sbin/etop-httpd
-rm -f /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp
+rm -f /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp /tmp/entware_pkg_map
 
 NEW_VER=$(get_ver "${WWW_DIR}/index.html")
 printf '{"ok":true,"version":"%s","restarting":true,"message":"Обновлено с GitHub, перезапуск сервиса..."}\n' "${NEW_VER:-0.0.8}"
