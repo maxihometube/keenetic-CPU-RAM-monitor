@@ -343,7 +343,7 @@ case "$EV_CRIT" in ''|*[!0-9]*) EV_CRIT=0 ;; esac
 case "$EV_NEW" in ''|*[!0-9]*) EV_NEW=0 ;; esac
 case "$EV_NEW_CRIT" in ''|*[!0-9]*) EV_NEW_CRIT=0 ;; esac
 
-# Один проход по /proc: CPU (живые + короткоживущие дети + новые процессы), ОЗУ и /proc/meminfo
+# Один проход по /proc: CPU (живые + короткоживущие дочерние + новые процессы), ОЗУ и /proc/meminfo
 printf '%s\n' /proc/[0-9]* | awk \
     -v self="$$" \
     -v clk="$CLK_TCK" \

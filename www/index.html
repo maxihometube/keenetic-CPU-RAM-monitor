@@ -209,7 +209,8 @@
     tfoot td { padding: 7px 6px; font-size: 12px; }
     .tf-note { display: block; font-size: 10.5px; margin-top: 1px; }
     .col-pkg, .col-procs, .col-mpct, .bar-bg, .proc-hint { display: none; }
-    th[data-col="cpu"], td.col-cpu { width: 64px; }
+    th[data-col="cpu"], td.col-cpu { width: 76px; }
+    .cpu-sub { font-size: 9.5px; }
     th[data-col="mem_mb"], td.col-mem { width: 78px; }
     .proc-pkg-mob { display: block; margin-top: 3px; }
     .badge { font-size: 10.5px; padding: 1px 6px; }
@@ -545,7 +546,7 @@ function getProcDescription(a) {
   if (PROC_INFO[base]) return PROC_INFO[base];
   if (/^kworker/.test(base)) return "Рабочий поток ядра Linux (обработка отложенных задач оборудования и драйверов).";
   if (/S99entware-top-web/.test(a.name)) return "Фоновый контроллер и сторож Keenetic Monitor: раз в минуту проверяет температуры, ОЗУ, USB и перезапускает веб-сервер при сбое.";
-  if (/^(sh|ash|bash|dash)\s+\(/.test(a.name)) return "Скрипт командной оболочки " + a.name + ". Если показана нагрузка «дети», значит этот скрипт запускает короткоживущие команды (awk, curl, iptables, ndmc и т. п.).";
+  if (/^(sh|ash|bash|dash)\s+\(/.test(a.name)) return "Скрипт командной оболочки " + a.name + ". Если показана нагрузка «дочерние», значит этот скрипт запускает короткоживущие команды (awk, curl, iptables, ndmc и т. п.).";
   if (/^ksoftirqd/.test(base)) return "Поток ядра Linux для обработки программных прерываний (сетевые пакеты, таймеры).";
   if (/^(kswapd|kcompactd)/.test(base)) return "Поток ядра Linux для управления оперативной памятью и файлом подкачки Swap.";
   if (/^(tsmb|smb|wed_|mt79|wifi)/.test(base)) return "Системный поток ядра KeeneticOS (драйвер Wi-Fi, сети или файлового сервера SMB).";
@@ -1071,7 +1072,7 @@ function openModal(idx) {
   const mSelf = Number(a.cpu_self != null ? a.cpu_self : a.cpu);
   const mChild = Number(a.cpu_child || 0);
   document.getElementById('m-cpu').textContent = mChild >= 0.1
-    ? `${a.cpu.toFixed(1)}% (сам ${mSelf.toFixed(1)}% + дети ${mChild.toFixed(1)}%)`
+    ? `${a.cpu.toFixed(1)}% (сам ${mSelf.toFixed(1)}% + дочерние ${mChild.toFixed(1)}%)`
     : `${a.cpu.toFixed(1)}%`;
   document.getElementById('m-metric').textContent = (lastData && lastData.mem_metric) || '~PSS';
   document.getElementById('m-mem').textContent = a.mem_mb.toFixed(2) + ' МБ (' + a.mem_pct.toFixed(1) + '%)';
@@ -1478,7 +1479,7 @@ function render(d) {
       </td>
       <td class="col-pkg"><span class="badge ${a.src === 'entware' ? 'badge-ent' : 'badge-sys'}">${esc(a.pkg)}</span></td>
       <td class="num col-procs">${a.procs}</td>
-      <td class="num col-cpu">${a.cpu.toFixed(1)}%<span class="bar-bg"><span class="bar-fill" style="width:${Math.min(100, a.cpu)}%"></span></span>${(Number(a.cpu_child || 0) >= 0.1) ? `<div class="cpu-sub${Number(a.cpu_child) >= 10 ? ' warn' : ''}" title="Сам процесс: ${Number(a.cpu_self || 0).toFixed(1)}% + дочерние команды: ${Number(a.cpu_child).toFixed(1)}%">дети ${Number(a.cpu_child).toFixed(1)}%</div>` : ''}</td>
+      <td class="num col-cpu">${a.cpu.toFixed(1)}%<span class="bar-bg"><span class="bar-fill" style="width:${Math.min(100, a.cpu)}%"></span></span>${(Number(a.cpu_child || 0) >= 0.1) ? `<div class="cpu-sub${Number(a.cpu_child) >= 10 ? ' warn' : ''}" title="Сам процесс: ${Number(a.cpu_self || 0).toFixed(1)}% + дочерние команды: ${Number(a.cpu_child).toFixed(1)}%">дочерние ${Number(a.cpu_child).toFixed(1)}%</div>` : ''}</td>
       <td class="num col-mem">${a.mem_mb.toFixed(2)}</td>
       <td class="num col-mpct">${a.mem_pct.toFixed(1)}%<span class="bar-bg"><span class="bar-fill bar-mem" style="width:${Math.min(100, a.mem_pct)}%"></span></span></td>
     </tr>
@@ -1500,7 +1501,7 @@ function render(d) {
       const fMemPct1 = Math.round(fMemPct * 10) / 10;
       const kMemPct1 = Math.round((usedPct1 - fMemPct1) * 10) / 10;
       const fChildCpu1 = Math.round(Number(d.total.cpu_child || 0) * 10) / 10;
-      const procNote = (fChildCpu1 >= 0.1 ? `в т.ч. дети ${fChildCpu1.toFixed(1)}% • ` : '') + `Ent: ${entMemRnd} МБ, OS: ${osMemRnd} МБ`;
+      const procNote = (fChildCpu1 >= 0.1 ? `в т.ч. дочерние ${fChildCpu1.toFixed(1)}% • ` : '') + `Ent: ${entMemRnd} МБ, OS: ${osMemRnd} МБ`;
       const kNote = `sirq ${sirq.toFixed(1)}% + irq ${irq.toFixed(1)}% + вне табл. ${otherCpu.toFixed(1)}% · Slab/драйверы`;
       footEl.innerHTML = `
         <tr>
