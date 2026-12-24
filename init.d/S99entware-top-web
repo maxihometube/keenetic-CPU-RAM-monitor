@@ -1,4 +1,8 @@
 #!/bin/sh
+export PATH=/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+SELF="/opt/etc/init.d/S99entware-top-web"
+[ -x "$SELF" ] || SELF="$0"
 
 CONF="/opt/etc/lighttpd/entware-top.conf"
 CONF_LINK="/opt/var/run/entware-top.conf"
@@ -6,47 +10,582 @@ LIGHTTPD="/opt/sbin/lighttpd"
 BIN="/opt/sbin/etop-httpd"
 PIDFILE="/opt/var/run/entware-top-web.pid"
 OLD_PIDFILE="/var/run/entware-top-web.pid"
+MON_PIDFILE="/opt/var/run/entware-top-mon.pid"
+
+LOG_DIR="/opt/var/log"
+LOG_FILE="${LOG_DIR}/entware-top-events.log"
+TMP_LOG="/tmp/entware-top-events.log"
+EV_CNT_FILE="/tmp/.etop_ev_cnt"
+MON_STATE="/tmp/.etop_mon_state"
+MON_BOOT="/tmp/.etop_mon_boot"
+ENV_CACHE="/tmp/.etop_env"
+ERR_LOG="/tmp/entware-top-error.log"
+
+is_httpd_pid() {
+  p="$1"
+  case "$p" in ''|*[!0-9]*) return 1 ;; esac
+  [ -r "/proc/${p}/cmdline" ] || return 1
+  case "$(tr '\0' ' ' < "/proc/${p}/cmdline" 2>/dev/null)" in
+    *etop-httpd*|*entware-top.conf*) return 0 ;;
+  esac
+  return 1
+}
+
+is_mon_pid() {
+  p="$1"
+  case "$p" in ''|*[!0-9]*) return 1 ;; esac
+  [ -r "/proc/${p}/cmdline" ] || return 1
+  case "$(tr '\0' ' ' < "/proc/${p}/cmdline" 2>/dev/null)" in
+    *S99entware-top-web*_monitor*) return 0 ;;
+  esac
+  return 1
+}
 
 get_pid() {
+  p=""
   if [ -f "$PIDFILE" ]; then
-    cat "$PIDFILE" 2>/dev/null
+    read -r p < "$PIDFILE" 2>/dev/null
   elif [ -f "$OLD_PIDFILE" ]; then
-    cat "$OLD_PIDFILE" 2>/dev/null
+    read -r p < "$OLD_PIDFILE" 2>/dev/null
+  fi
+  is_httpd_pid "$p" && printf '%s\n' "$p"
+}
+
+get_mon_pid() {
+  p=""
+  [ -f "$MON_PIDFILE" ] && read -r p < "$MON_PIDFILE" 2>/dev/null
+  is_mon_pid "$p" && printf '%s\n' "$p"
+}
+
+find_orphan_httpd() {
+  for f in /proc/[0-9]*/cmdline; do
+    [ -r "$f" ] || continue
+    case "$(tr '\0' ' ' < "$f" 2>/dev/null)" in
+      *etop-httpd*entware-top.conf*|*lighttpd*entware-top.conf*)
+        p="${f#/proc/}"
+        printf '%s\n' "${p%/cmdline}"
+        return 0
+        ;;
+    esac
+  done
+}
+
+start_httpd() {
+  mkdir -p /opt/var/run
+  if [ ! -x "$LIGHTTPD" ]; then
+    echo "Error: $LIGHTTPD not found (opkg install lighttpd)"
+    return 1
+  fi
+  ln -sf "$LIGHTTPD" "$BIN"
+  ln -sf "$CONF" "$CONF_LINK"
+  PID=$(get_pid)
+  [ -n "$PID" ] && return 0
+  rm -f "$PIDFILE" "$OLD_PIDFILE"
+  "$BIN" -f "$CONF_LINK"
+}
+
+stop_pid() {
+  PID="$1"
+  [ -n "$PID" ] || return 1
+  if kill -0 "$PID" 2>/dev/null; then
+    kill "$PID" 2>/dev/null
+    i=0
+    while [ "$i" -lt 25 ] && kill -0 "$PID" 2>/dev/null; do
+      usleep 200000 2>/dev/null || sleep 1
+      i=$((i + 1))
+    done
+    kill -0 "$PID" 2>/dev/null && kill -9 "$PID" 2>/dev/null
+    return 0
+  fi
+  return 1
+}
+
+# --- Фоновый журнал критических событий (0 записей на USB в норме) ---
+sync_ev_cnt() {
+  tot=0
+  crit=0
+  for lf in "$LOG_FILE" "$TMP_LOG"; do
+    [ -s "$lf" ] || continue
+    while IFS='	' read -r _ lvl _; do
+      [ -z "$lvl" ] && continue
+      tot=$((tot + 1))
+      [ "$lvl" = "crit" ] && crit=$((crit + 1))
+    done < "$lf"
+  done
+  printf '%s %s\n' "$tot" "$crit" > "${EV_CNT_FILE}_$$" && mv -f "${EV_CNT_FILE}_$$" "$EV_CNT_FILE"
+}
+
+log_event() {
+  lvl="$1"
+  code="$2"
+  val=$(printf '%s' "$3" | tr '\t\r\n' '   ')
+  extra=$(printf '%s' "$4" | tr '\t\r\n' '   ')
+  ts=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo '0000-00-00 00:00:00')
+  line=$(printf '%s\t%s\t%s\t%s\t%s' "$ts" "$lvl" "$code" "$val" "$extra")
+
+  target="$LOG_FILE"
+  if [ "$ST_OPT_RO" = "1" ]; then
+    target="$TMP_LOG"
+    printf '%s\n' "$line" >> "$TMP_LOG" 2>/dev/null || true
+  else
+    mkdir -p "$LOG_DIR" 2>/dev/null || true
+    if ! printf '%s\n' "$line" >> "$LOG_FILE" 2>/dev/null; then
+      target="$TMP_LOG"
+      printf '%s\n' "$line" >> "$TMP_LOG" 2>/dev/null || true
+    fi
+  fi
+
+  # Ротация только при добавлении записи (макс 200 строк -> обрезка до 150)
+  if [ -f "$target" ]; then
+    lcnt=$(wc -l < "$target" 2>/dev/null)
+    case "$lcnt" in ''|*[!0-9]*) lcnt=0 ;; esac
+    if [ "$lcnt" -gt 200 ]; then
+      tail -n 150 "$target" > "${target}.tmp" 2>/dev/null && mv -f "${target}.tmp" "$target" 2>/dev/null
+    fi
+  fi
+  sync_ev_cnt
+}
+
+init_env_vars() {
+  if [ -r "$ENV_CACHE" ]; then
+    . "$ENV_CACHE" 2>/dev/null
+  fi
+  if [ -z "$CPU_CORES" ]; then
+    CPU_CORES=$(awk '/^processor[[:space:]]*:/ { c++ } END { print (c > 0 ? c : 1) }' /proc/cpuinfo 2>/dev/null)
+    [ -z "$CPU_CORES" ] && CPU_CORES=1
+  fi
+  if [ -z "$TEMP_FILE" ]; then
+    for tf in /sys/class/thermal/thermal_zone*/temp /sys/class/hwmon/hwmon*/temp*_input; do
+      if [ -r "$tf" ]; then
+        read -r tv < "$tf" 2>/dev/null
+        case "$tv" in
+          ''|*[!0-9-]*) ;;
+          *)
+            if [ "$tv" -gt 0 ] 2>/dev/null; then
+              TEMP_FILE="$tf"
+              break
+            fi
+            ;;
+        esac
+      fi
+    done
   fi
 }
 
+run_monitor() {
+  mkdir -p /opt/var/run
+  echo "$$" > "$MON_PIDFILE"
+  SLEEP_PID=""
+  trap '[ -n "$SLEEP_PID" ] && kill "$SLEEP_PID" 2>/dev/null; rm -f "$MON_PIDFILE" "${EV_CNT_FILE}_$$" "${MON_STATE}_$$"; exit 0' TERM INT HUP
+
+  init_env_vars
+
+  # Состояние гистерезиса и счётчиков (только числа, хранится в RAM /tmp)
+  ST_CPU=0; ST_RAM=0; ST_SWAP=0; ST_LA=0; ST_OPT_RO=0
+  ST_OPT_FULL=0; ST_TMP_FULL=0; ST_WIFI=0; ST_USB_T=0; ST_NAT=0; ST_PROCD=0
+  PREV_OOM=-1; PREV_IOERR=-1; LAST_ERR_LINES=0
+  [ -r "$MON_STATE" ] && . "$MON_STATE" 2>/dev/null
+
+  # Однократная фиксация перезагрузки роутера (только если uptime < 300с)
+  if [ ! -f "$MON_BOOT" ]; then
+    read -r up_s _ < /proc/uptime 2>/dev/null
+    up_s=${up_s%%.*}
+    case "$up_s" in ''|*[!0-9]*) up_s=9999 ;; esac
+    if [ "$up_s" -lt 300 ]; then
+      log_event "info" "reboot" "uptime ${up_s}с" "запуск после перезагрузки роутера"
+    fi
+    touch "$MON_BOOT" 2>/dev/null || true
+  fi
+  sync_ev_cnt
+
+  tick=0
+  while true; do
+    state_dirty=0
+
+    # --- 1. Сторож веб-сервера etop-httpd ---
+    HPID=$(get_pid)
+    if [ -z "$HPID" ]; then
+      reason="процесс неожиданно завершился"
+      if [ -r "$ERR_LOG" ]; then
+        ecnt=$(wc -l < "$ERR_LOG" 2>/dev/null)
+        case "$ecnt" in ''|*[!0-9]*) ecnt=0 ;; esac
+        if [ "$ecnt" -gt "$LAST_ERR_LINES" ]; then
+          el=$(tail -n 1 "$ERR_LOG" 2>/dev/null)
+          [ -n "$el" ] && reason="$el"
+          LAST_ERR_LINES=$ecnt
+          state_dirty=1
+        fi
+      fi
+      if start_httpd >/dev/null 2>&1; then
+        log_event "warn" "httpd_restart" "восстановлен" "$reason"
+      else
+        log_event "crit" "httpd_down" "ошибка запуска" "$reason"
+      fi
+    fi
+
+    # --- 2. Температура ЦП (критично >= 80°C, сброс < 74°C, 0 форков) ---
+    if [ -n "$TEMP_FILE" ] && [ -r "$TEMP_FILE" ]; then
+      read -r raw_t < "$TEMP_FILE" 2>/dev/null
+      case "$raw_t" in
+        ''|*[!0-9-]*) ;;
+        *)
+          t_x10=0
+          if [ "$raw_t" -gt 1000 ] 2>/dev/null; then
+            t_x10=$((raw_t / 100))
+          elif [ "$raw_t" -gt 0 ] && [ "$raw_t" -lt 150 ] 2>/dev/null; then
+            t_x10=$((raw_t * 10))
+          fi
+          if [ "$t_x10" -gt 0 ]; then
+            t_disp="$((t_x10 / 10)).$((t_x10 % 10))°C"
+            if [ "$t_x10" -ge 800 ] && [ "$ST_CPU" = "0" ]; then
+              ST_CPU=1; state_dirty=1
+              log_event "crit" "cpu_temp" "$t_disp" "порог 80°C"
+            elif [ "$t_x10" -lt 740 ] && [ "$ST_CPU" = "1" ]; then
+              ST_CPU=0; state_dirty=1
+              log_event "ok" "cpu_temp" "$t_disp" "температура ЦП вернулась в норму"
+            fi
+          fi
+          ;;
+      esac
+    fi
+
+    # --- 3. ОЗУ (>= 92% и < 35 МБ свободно) и Swap (>= 85%), 0 форков ---
+    mtot=0; mavail=0; mfree=0; mbuf=0; mcache=0; stot=0; sfree=0; has_ma=0
+    while read -r k v _; do
+      case "$k" in
+        MemTotal:)     mtot=$v ;;
+        MemAvailable:) mavail=$v; has_ma=1 ;;
+        MemFree:)      mfree=$v ;;
+        Buffers:)      mbuf=$v ;;
+        Cached:)       mcache=$v ;;
+        SwapTotal:)    stot=$v ;;
+        SwapFree:)     sfree=$v ;;
+      esac
+    done < /proc/meminfo 2>/dev/null
+
+    if [ "$mtot" -gt 0 ] 2>/dev/null; then
+      [ "$has_ma" = "0" ] && mavail=$((mfree + mbuf + mcache))
+      mused=0
+      [ "$mtot" -gt "$mavail" ] && mused=$((mtot - mavail))
+      mpct=$((mused * 100 / mtot))
+      mavail_mb=$((mavail / 1024))
+      if [ "$mpct" -ge 92 ] && [ "$mavail_mb" -lt 35 ] && [ "$ST_RAM" = "0" ]; then
+        ST_RAM=1; state_dirty=1
+        log_event "crit" "ram_high" "${mpct}%" "свободно всего ${mavail_mb} МБ"
+      elif [ "$mpct" -lt 85 ] && [ "$ST_RAM" = "1" ]; then
+        ST_RAM=0; state_dirty=1
+        log_event "ok" "ram_high" "${mpct}%" "свободно ${mavail_mb} МБ"
+      fi
+    fi
+
+    if [ "$stot" -gt 0 ] 2>/dev/null; then
+      sused=0
+      [ "$stot" -gt "$sfree" ] && sused=$((stot - sfree))
+      spct=$((sused * 100 / stot))
+      sused_mb=$((sused / 1024))
+      if [ "$spct" -ge 85 ] && [ "$ST_SWAP" = "0" ]; then
+        ST_SWAP=1; state_dirty=1
+        log_event "warn" "swap_high" "${spct}%" "занято ${sused_mb} МБ Swap"
+      elif [ "$spct" -lt 70 ] && [ "$ST_SWAP" = "1" ]; then
+        ST_SWAP=0; state_dirty=1
+        log_event "ok" "swap_high" "${spct}%" "использование Swap снизилось"
+      fi
+    fi
+
+    # --- 4. Длительная перегрузка ЦП (LA 5 мин >= ядер * 2.0), 0 форков ---
+    read -r _ la5 _ < /proc/loadavg 2>/dev/null
+    if [ -n "$la5" ]; then
+      la_i=${la5%%.*}
+      la_d=${la5#*.}
+      la_d=${la_d#0}
+      case "$la_i" in ''|*[!0-9]*) la_i=0 ;; esac
+      case "$la_d" in ''|*[!0-9]*) la_d=0 ;; esac
+      la5_x100=$((la_i * 100 + la_d))
+      la_crit=$((CPU_CORES * 200))
+      la_ok=$((CPU_CORES * 120))
+      if [ "$la5_x100" -ge "$la_crit" ] && [ "$ST_LA" = "0" ]; then
+        ST_LA=1; state_dirty=1
+        log_event "warn" "la_high" "$la5 (5 мин)" "ядер: ${CPU_CORES}, порог $((CPU_CORES * 2)).0"
+      elif [ "$la5_x100" -lt "$la_ok" ] && [ "$ST_LA" = "1" ]; then
+        ST_LA=0; state_dirty=1
+        log_event "ok" "la_high" "$la5 (5 мин)" "очередь процессов снизилась"
+      fi
+    fi
+
+    # --- 5. Отвал USB (/opt) в режим Read-Only, 0 форков ---
+    opt_ro=0
+    while read -r _ mp _ opts _; do
+      if [ "$mp" = "/opt" ]; then
+        case ",$opts," in
+          *,ro,*) opt_ro=1 ;;
+          *,rw,*) opt_ro=0 ;;
+        esac
+      fi
+    done < /proc/mounts 2>/dev/null
+    if [ "$opt_ro" = "1" ] && [ "$ST_OPT_RO" = "0" ]; then
+      ST_OPT_RO=1; state_dirty=1
+      log_event "crit" "opt_ro" "read-only" "раздел /opt заблокирован ядром на запись"
+    elif [ "$opt_ro" = "0" ] && [ "$ST_OPT_RO" = "1" ]; then
+      ST_OPT_RO=0; state_dirty=1
+      log_event "ok" "opt_ro" "read-write" "запись на раздел /opt восстановлена"
+    fi
+
+    # --- 6. Глубокая проверка раз в 5 минут ---
+    if [ $((tick % 5)) -eq 0 ]; then
+      # 6a. OOM-киллер и ошибки USB/FS из dmesg за один проход awk
+      IFS='|' read -r cur_io cur_oom last_oom_proc << EOF_DM
+$(dmesg 2>/dev/null | awk '
+BEGIN { io=0; oom_k=0; oom_h=0; proc="" }
+{
+  l = tolower($0)
+  if (l ~ /i\/o error|ext4-fs error|blk_update_request|buffer i\/o|f2fs-fs error/) io++
+  if (l ~ /killed process/) {
+    oom_k++
+    if (match($0, /\([^)]+\)/)) proc = substr($0, RSTART + 1, RLENGTH - 2)
+  } else if (l ~ /out of memory/) {
+    oom_h++
+  }
+}
+END {
+  oom = (oom_k > 0 ? oom_k : oom_h)
+  gsub(/[|\t\r\n]/, " ", proc)
+  print io "|" oom "|" proc
+}')
+EOF_DM
+      case "$cur_io" in ''|*[!0-9]*) cur_io=0 ;; esac
+      case "$cur_oom" in ''|*[!0-9]*) cur_oom=0 ;; esac
+
+      if [ "$PREV_OOM" -lt 0 ]; then
+        if [ "$cur_oom" -gt 0 ]; then
+          ex="зафиксировано в журнале ядра"
+          [ -n "$last_oom_proc" ] && ex="убит процесс: ${last_oom_proc}"
+          log_event "crit" "oom" "${cur_oom} сраб." "$ex"
+        fi
+        PREV_OOM=$cur_oom; state_dirty=1
+      elif [ "$cur_oom" -gt "$PREV_OOM" ]; then
+        diff=$((cur_oom - PREV_OOM))
+        ex="нехватка ОЗУ"
+        [ -n "$last_oom_proc" ] && ex="убит процесс: ${last_oom_proc}"
+        log_event "crit" "oom" "+${diff} (всего ${cur_oom})" "$ex"
+        PREV_OOM=$cur_oom; state_dirty=1
+      elif [ "$cur_oom" -lt "$PREV_OOM" ]; then
+        PREV_OOM=$cur_oom; state_dirty=1
+      fi
+
+      if [ "$PREV_IOERR" -lt 0 ]; then
+        if [ "$cur_io" -gt 0 ]; then
+          log_event "crit" "usb_io_err" "${cur_io} ошиб." "найдены ошибки диска в dmesg"
+        fi
+        PREV_IOERR=$cur_io; state_dirty=1
+      elif [ "$cur_io" -gt "$PREV_IOERR" ]; then
+        diff=$((cur_io - PREV_IOERR))
+        log_event "crit" "usb_io_err" "+${diff} (всего ${cur_io})" "новые ошибки чтения/записи USB в dmesg"
+        PREV_IOERR=$cur_io; state_dirty=1
+      elif [ "$cur_io" -lt "$PREV_IOERR" ]; then
+        PREV_IOERR=$cur_io; state_dirty=1
+      fi
+
+      # 6b. Заполненность /opt (>= 92%) и /tmp (>= 88%)
+      opt_pct=$(df -k /opt 2>/dev/null | awk 'END { if (NF>=5) { p=$(NF-1); gsub(/%/,"",p); print p+0 } else print 0 }')
+      tmp_pct=$(df -k /tmp 2>/dev/null | awk 'END { if (NF>=5) { p=$(NF-1); gsub(/%/,"",p); print p+0 } else print 0 }')
+      case "$opt_pct" in ''|*[!0-9]*) opt_pct=0 ;; esac
+      case "$tmp_pct" in ''|*[!0-9]*) tmp_pct=0 ;; esac
+
+      if [ "$opt_pct" -ge 92 ] && [ "$ST_OPT_FULL" = "0" ]; then
+        ST_OPT_FULL=1; state_dirty=1
+        log_event "crit" "opt_full" "${opt_pct}%" "на USB-накопителе (/opt) заканчивается место"
+      elif [ "$opt_pct" -lt 85 ] && [ "$ST_OPT_FULL" = "1" ]; then
+        ST_OPT_FULL=0; state_dirty=1
+        log_event "ok" "opt_full" "${opt_pct}%" "свободное место на /opt восстановлено"
+      fi
+
+      if [ "$tmp_pct" -ge 88 ] && [ "$ST_TMP_FULL" = "0" ]; then
+        ST_TMP_FULL=1; state_dirty=1
+        log_event "crit" "tmp_full" "${tmp_pct}%" "переполнение временной RAM-памяти (/tmp)"
+      elif [ "$tmp_pct" -lt 75 ] && [ "$ST_TMP_FULL" = "1" ]; then
+        ST_TMP_FULL=0; state_dirty=1
+        log_event "ok" "tmp_full" "${tmp_pct}%" "раздел /tmp очистился"
+      fi
+
+      # 6c. Зависшие процессы в D-state (с перепроверкой через 3с)
+      d_res=$(printf '%s\n' /proc/[0-9]* | awk '
+      {
+        f = $0 "/stat"
+        if ((getline s < f) > 0) {
+          close(f)
+          sub(/^[^(]*\(/, "", s)
+          nm = s; sub(/\)[^)]*$/, "", nm)
+          sub(/^.*\) /, "", s)
+          split(s, a, " ")
+          if (a[1] == "D") { c++; if (p == "") p = nm }
+        } else close(f)
+      }
+      END { print c+0 "|" p }')
+      d_c=${d_res%%|*}
+      d_p=${d_res#*|}
+      if [ "$d_c" -gt 0 ] 2>/dev/null; then
+        sleep 3
+        d_res2=$(printf '%s\n' /proc/[0-9]* | awk '
+        {
+          f = $0 "/stat"
+          if ((getline s < f) > 0) {
+            close(f)
+            sub(/^[^(]*\(/, "", s)
+            nm = s; sub(/\)[^)]*$/, "", nm)
+            sub(/^.*\) /, "", s)
+            split(s, a, " ")
+            if (a[1] == "D") { c++; if (p == "") p = nm }
+          } else close(f)
+        }
+        END { print c+0 "|" p }')
+        d_c=${d_res2%%|*}
+        d_p=${d_res2#*|}
+      fi
+      if [ "$d_c" -gt 0 ] 2>/dev/null && [ "$ST_PROCD" = "0" ]; then
+        ST_PROCD=1; state_dirty=1
+        log_event "crit" "proc_d" "${d_c} проц." "завис в I/O: ${d_p}"
+      elif [ "$d_c" = "0" ] && [ "$ST_PROCD" = "1" ]; then
+        ST_PROCD=0; state_dirty=1
+        log_event "ok" "proc_d" "0 проц." "зависшие процессы I/O отвисли"
+      fi
+
+      # 6d. Сетевые соединения (conntrack или ndmc NAT) и температура Wi-Fi
+      ct_done=0
+      if [ -r /proc/sys/net/netfilter/nf_conntrack_count ] && [ -r /proc/sys/net/netfilter/nf_conntrack_max ]; then
+        read -r k_cnt < /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null
+        read -r k_max < /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null
+        case "$k_max" in
+          ''|*[!0-9]*) ;;
+          *)
+            if [ "$k_max" -ge 100 ] 2>/dev/null; then
+              ct_done=1
+              case "$k_cnt" in ''|*[!0-9]*) k_cnt=0 ;; esac
+              ct_pct=$((k_cnt * 100 / k_max))
+              if [ "$ct_pct" -ge 90 ] && [ "$ST_NAT" = "0" ]; then
+                ST_NAT=1; state_dirty=1
+                log_event "warn" "nat_high" "${k_cnt}/${k_max} (${ct_pct}%)" "таблица conntrack почти заполнена"
+              elif [ "$ct_pct" -lt 75 ] && [ "$ST_NAT" = "1" ]; then
+                ST_NAT=0; state_dirty=1
+                log_event "ok" "nat_high" "${k_cnt}/${k_max} (${ct_pct}%)" "таблица conntrack разгрузилась"
+              fi
+            fi
+            ;;
+        esac
+      fi
+
+      if command -v ndmc >/dev/null 2>&1; then
+        w0=$(ndmc -c "show interface WifiMaster0" 2>/dev/null | awk '/temperature:/ { gsub(/[^0-9]/, "", $2); print $2; exit }')
+        w1=$(ndmc -c "show interface WifiMaster1" 2>/dev/null | awk '/temperature:/ { gsub(/[^0-9]/, "", $2); print $2; exit }')
+        case "$w0" in ''|*[!0-9]*) w0=0 ;; esac
+        case "$w1" in ''|*[!0-9]*) w1=0 ;; esac
+        wmax=$w0
+        [ "$w1" -gt "$wmax" ] && wmax=$w1
+        if [ "$wmax" -ge 82 ] && [ "$ST_WIFI" = "0" ]; then
+          ST_WIFI=1; state_dirty=1
+          log_event "crit" "wifi_temp" "${wmax}°C" "2.4ГГц: ${w0}°C, 5ГГц: ${w1}°C (порог 82°C)"
+        elif [ "$wmax" -gt 0 ] && [ "$wmax" -lt 75 ] && [ "$ST_WIFI" = "1" ]; then
+          ST_WIFI=0; state_dirty=1
+          log_event "ok" "wifi_temp" "${wmax}°C" "температура Wi-Fi вернулась в норму"
+        fi
+
+        if [ "$ct_done" = "0" ]; then
+          nat_c=$(ndmc -c "show ip nat" 2>/dev/null | awk '$1 ~ /^(TCP|UDP|ICMP|GRE|ESP|SCTP|ICMPV6)$/ { c++ } END { print c + 0 }')
+          case "$nat_c" in ''|*[!0-9]*) nat_c=0 ;; esac
+          if [ "$nat_c" -ge 5000 ] && [ "$ST_NAT" = "0" ]; then
+            ST_NAT=1; state_dirty=1
+            log_event "warn" "nat_high" "${nat_c} сессий" "превышен порог 5000 активных NAT-сессий"
+          elif [ "$nat_c" -lt 3500 ] && [ "$ST_NAT" = "1" ]; then
+            ST_NAT=0; state_dirty=1
+            log_event "ok" "nat_high" "${nat_c} сессий" "количество NAT-сессий снизилось"
+          fi
+        fi
+      fi
+
+      # 6e. Температура USB по S.M.A.R.T. (>= 55°C, не будит спящий диск)
+      if command -v smartctl >/dev/null 2>&1; then
+        ut=""
+        for dev in /dev/sd[a-z]; do
+          [ -b "$dev" ] || continue
+          ut=$(smartctl -A -n standby "$dev" 2>/dev/null | awk '/Temperature_Celsius|Airflow_Temperature_Cel|Current Drive Temperature/ { for(i=NF;i>=1;i--) if($i ~ /^[0-9]+$/ && $i>0 && $i<120){print $i; exit} }')
+          [ -z "$ut" ] && ut=$(smartctl -d sat -A -n standby "$dev" 2>/dev/null | awk '/Temperature_Celsius|Airflow_Temperature_Cel|Current Drive Temperature/ { for(i=NF;i>=1;i--) if($i ~ /^[0-9]+$/ && $i>0 && $i<120){print $i; exit} }')
+          [ -n "$ut" ] && break
+        done
+        case "$ut" in
+          ''|*[!0-9]*) ;;
+          *)
+            if [ "$ut" -ge 55 ] && [ "$ST_USB_T" = "0" ]; then
+              ST_USB_T=1; state_dirty=1
+              log_event "crit" "usb_temp" "${ut}°C" "порог S.M.A.R.T. 55°C"
+            elif [ "$ut" -lt 49 ] && [ "$ST_USB_T" = "1" ]; then
+              ST_USB_T=0; state_dirty=1
+              log_event "ok" "usb_temp" "${ut}°C" "температура USB-накопителя в норме"
+            fi
+            ;;
+        esac
+      fi
+    fi
+
+    if [ "$state_dirty" = "1" ]; then
+      cat << EOF_MS > "${MON_STATE}_$$"
+ST_CPU=$ST_CPU
+ST_RAM=$ST_RAM
+ST_SWAP=$ST_SWAP
+ST_LA=$ST_LA
+ST_OPT_RO=$ST_OPT_RO
+ST_OPT_FULL=$ST_OPT_FULL
+ST_TMP_FULL=$ST_TMP_FULL
+ST_WIFI=$ST_WIFI
+ST_USB_T=$ST_USB_T
+ST_NAT=$ST_NAT
+ST_PROCD=$ST_PROCD
+PREV_OOM=$PREV_OOM
+PREV_IOERR=$PREV_IOERR
+LAST_ERR_LINES=$LAST_ERR_LINES
+EOF_MS
+      mv -f "${MON_STATE}_$$" "$MON_STATE"
+    fi
+
+    tick=$((tick + 1))
+    [ "$tick" -ge 10000 ] && tick=0
+    sleep 60 &
+    SLEEP_PID=$!
+    wait "$SLEEP_PID" 2>/dev/null
+    SLEEP_PID=""
+  done
+}
+
 case "$1" in
+  _monitor)
+    run_monitor
+    ;;
   start)
-    mkdir -p /opt/var/run
-    if [ ! -x "$LIGHTTPD" ]; then
-      echo "Error: $LIGHTTPD not found (opkg install lighttpd)"
+    if start_httpd; then
+      echo "Started keenetic-CPU-RAM-monitor (etop-httpd)"
+    else
+      echo "Failed to start keenetic-CPU-RAM-monitor (check /tmp/entware-top-error.log)"
       exit 1
     fi
-    ln -sf "$LIGHTTPD" "$BIN"
-    ln -sf "$CONF" "$CONF_LINK"
-    PID=$(get_pid)
-    if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
-      echo "Already running (PID $PID)"
-    else
-      rm -f "$PIDFILE" "$OLD_PIDFILE"
-      if "$BIN" -f "$CONF_LINK"; then
-        echo "Started keenetic-CPU-RAM-monitor (etop-httpd)"
+    MPID=$(get_mon_pid)
+    if [ -z "$MPID" ]; then
+      rm -f "$MON_PIDFILE"
+      if command -v setsid >/dev/null 2>&1; then
+        setsid "$SELF" _monitor </dev/null >/dev/null 2>&1 &
       else
-        echo "Failed to start keenetic-CPU-RAM-monitor (check /tmp/entware-top-error.log)"
-        exit 1
+        "$SELF" _monitor </dev/null >/dev/null 2>&1 &
       fi
     fi
     ;;
   stop)
+    # Сначала останавливаем фоновый сторож, чтобы он не перезапустил веб-сервер
+    MPID=$(get_mon_pid)
+    stop_pid "$MPID" >/dev/null 2>&1 || true
+    rm -f "$MON_PIDFILE"
+
     PID=$(get_pid)
-    if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
-      kill "$PID" 2>/dev/null
-      i=0
-      while [ "$i" -lt 25 ] && kill -0 "$PID" 2>/dev/null; do
-        usleep 200000 2>/dev/null || sleep 1
-        i=$((i + 1))
-      done
-      kill -0 "$PID" 2>/dev/null && kill -9 "$PID" 2>/dev/null
+    if [ -z "$PID" ]; then
+      PID=$(find_orphan_httpd)
+    fi
+    if stop_pid "$PID"; then
       echo "Stopped"
     else
       echo "Not running"
@@ -54,13 +593,18 @@ case "$1" in
     rm -f "$PIDFILE" "$OLD_PIDFILE"
     ;;
   restart)
-    "$0" stop
-    "$0" start
+    "$SELF" stop
+    "$SELF" start
     ;;
   status)
     PID=$(get_pid)
-    if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
-      echo "Running (PID $PID)"
+    MPID=$(get_mon_pid)
+    if [ -n "$PID" ]; then
+      if [ -n "$MPID" ]; then
+        echo "Running (etop-httpd PID $PID, logger PID $MPID)"
+      else
+        echo "Running (etop-httpd PID $PID, logger stopped)"
+      fi
     else
       echo "Stopped"
     fi

@@ -11,10 +11,20 @@ INIT_FILE="/opt/etc/init.d/S99entware-top-web"
 TMP="/tmp/.etop_upd_$$"
 TS=$(date +%s)
 
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "$TMP" "/tmp/.etop_ev_cnt_$$"' EXIT
 
-# Спец-действие: установка smartmontools из Entware по кнопке в UI
+# Спец-действия из веб-интерфейса (только POST)
 case "$QUERY_STRING" in
+    *action=clear_events*)
+        if [ "$REQUEST_METHOD" != "POST" ]; then
+            printf '{"ok":false,"error":"Только POST-запрос"}\n'
+            exit 0
+        fi
+        rm -f /opt/var/log/entware-top-events.log /tmp/entware-top-events.log 2>/dev/null || true
+        printf '0 0\n' > "/tmp/.etop_ev_cnt_$$" 2>/dev/null && mv -f "/tmp/.etop_ev_cnt_$$" /tmp/.etop_ev_cnt 2>/dev/null
+        printf '{"ok":true,"message":"Журнал очищен"}\n'
+        exit 0
+        ;;
     *action=install_smartmontools*)
         if [ "$REQUEST_METHOD" != "POST" ]; then
             printf '{"ok":false,"error":"Только POST-запрос"}\n'
@@ -56,7 +66,7 @@ get_changelog_json() {
         sub(/^- /, "", line)
         gsub(/\*\*/, "", line)
         gsub(/`/, "", line)
-        gsub(/\\/, "\\\\", line)
+        gsub(/\\/, "\\\\&", line)
         gsub(/"/, "\\\"", line)
         if (cnt > 0) out = out "\\n"
         out = out "• " line
@@ -109,8 +119,16 @@ if ! curl -fsSL -H "Cache-Control: no-cache" --max-time 15 "${BASE_URL}/www/inde
     exit 0
 fi
 
-if [ ! -s "${TMP}/index.html" ] || [ ! -s "${TMP}/stats" ]; then
+if [ ! -s "${TMP}/index.html" ] || [ ! -s "${TMP}/stats" ] || [ ! -s "${TMP}/update" ] || [ ! -s "${TMP}/init" ]; then
     printf '{"ok":false,"error":"Получены пустые файлы"}\n'
+    exit 0
+fi
+
+if ! grep -qi '<html' "${TMP}/index.html" 2>/dev/null || \
+   ! sh -n "${TMP}/stats" 2>/dev/null || \
+   ! sh -n "${TMP}/update" 2>/dev/null || \
+   ! sh -n "${TMP}/init" 2>/dev/null; then
+    printf '{"ok":false,"error":"Проверка целостности загруженных файлов не пройдена"}\n'
     exit 0
 fi
 
@@ -130,7 +148,7 @@ fi
 rm -f /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp
 
 NEW_VER=$(get_ver "${WWW_DIR}/index.html")
-printf '{"ok":true,"version":"%s","restarting":true,"message":"Обновлено с GitHub, перезапуск сервиса..."}\n' "${NEW_VER:-0.0.7}"
+printf '{"ok":true,"version":"%s","restarting":true,"message":"Обновлено с GitHub, перезапуск сервиса..."}\n' "${NEW_VER:-0.0.8}"
 
 # Безопасный отложенный перезапуск веб-сервера в отдельной сессии (без удержания stdout CGI)
 if [ -x "$INIT_FILE" ]; then

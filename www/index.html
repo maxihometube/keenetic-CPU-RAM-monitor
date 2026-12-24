@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
-<title>Keenetic Monitor v0.0.7</title>
+<title>Keenetic Monitor v0.0.8</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M8 36h10l6-16 8 28 7-18 5 6h12' fill='none' stroke='%2334d399' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='52' cy='16' r='5' fill='%2338bdf8'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; }
@@ -85,6 +85,36 @@
   .exp-row { display: flex; justify-content: space-between; gap: 8px; color: #cbd5e1; }
   .exp-row b { color: #f8fafc; font-variant-numeric: tabular-nums; }
 
+  /* Журнал критических событий */
+  .ev-hdr-left { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ev-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .ev-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .ev-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ev-fbtn { background: #0f172a; color: #94a3b8; border: 1px solid #23314a; padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 500; cursor: pointer; transition: all .15s; }
+  .ev-fbtn:hover { color: #e2e8f0; border-color: #3b4f73; }
+  .ev-fbtn.active { background: #38bdf8; color: #0b1120; border-color: #38bdf8; font-weight: 600; }
+  .ev-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ev-list { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; padding-right: 2px; }
+  .ev-card { background: #0f172a; border: 1px solid #1e2d45; border-left: 3px solid #38bdf8; border-radius: 9px; padding: 10px 12px; }
+  .ev-card.crit { border-left-color: #ef4444; }
+  .ev-card.warn { border-left-color: #f59e0b; }
+  .ev-card.ok { border-left-color: #34d399; }
+  .ev-card.info { border-left-color: #38bdf8; }
+  .ev-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .ev-title-wrap { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .ev-title { font-size: 13.5px; font-weight: 600; color: #f1f5f9; }
+  .ev-val { font-size: 11.5px; font-weight: 600; color: #e2e8f0; background: #162033; border: 1px solid #293852; padding: 1px 7px; border-radius: 5px; font-variant-numeric: tabular-nums; }
+  .ev-time { font-size: 11.5px; color: #64748b; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ev-desc { font-size: 12.5px; color: #cbd5e1; margin-top: 6px; line-height: 1.45; }
+  .ev-extra { font-size: 11.5px; color: #94a3b8; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+  .ev-empty { background: #0f172a; border: 1px solid #1e2d45; border-radius: 9px; padding: 14px; font-size: 13px; color: #94a3b8; line-height: 1.5; }
+  .ev-empty b { color: #34d399; }
+  .ev-legend { border-top: 1px solid #23314a; padding-top: 8px; }
+  .ev-legend summary { padding: 4px 0 !important; background: transparent !important; border: none !important; font-size: 12px !important; font-weight: 500 !important; color: #94a3b8 !important; }
+  .ev-legend summary:hover { color: #38bdf8 !important; }
+  .ev-legend-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; margin-top: 8px; font-size: 11.5px; color: #94a3b8; line-height: 1.4; }
+  .ev-legend-grid b { color: #cbd5e1; }
+
   .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
   .tab { background: #162033; color: #94a3b8; border: 1px solid #293852; padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all .15s; }
@@ -144,6 +174,8 @@
     .spark-meta { font-size: 10px; }
     .spark-ph { height: 35px; font-size: 10.5px; }
     .exp-grid { grid-template-columns: 1fr; gap: 8px; padding: 10px; }
+    .ev-body { padding: 10px; }
+    .ev-legend-grid { grid-template-columns: 1fr; }
     .toolbar { flex-direction: column; align-items: stretch; }
     .tabs { width: 100%; }
     .tab { flex: 1; text-align: center; padding: 9px 6px; }
@@ -162,7 +194,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Keenetic Monitor <span class="ver">v0.0.7</span></h1>
+    <h1>Keenetic Monitor <span class="ver">v0.0.8</span></h1>
     <div class="hdr-right">
       <div class="meta" id="status">Загрузка...</div>
       <button class="btn-icon" id="btn-refresh" onclick="manualRefresh()" title="Обновить данные сейчас" aria-label="Обновить данные сейчас">
@@ -323,6 +355,54 @@
     </div>
   </details>
 
+  <details class="exp-box" id="ev-box">
+    <summary>
+      <span class="ev-hdr-left">
+        <span>Журнал критических событий</span>
+        <span class="pill" id="ev-pill">Ошибок нет</span>
+      </span>
+      <span class="exp-toggle">
+        <span id="ev-tag">Раскрыть</span>
+        <svg class="exp-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </span>
+    </summary>
+    <div class="ev-body">
+      <div class="ev-bar">
+        <div class="ev-filters">
+          <button class="ev-fbtn active" data-lvl="all" onclick="setEvFilter('all')">Все</button>
+          <button class="ev-fbtn" data-lvl="crit" onclick="setEvFilter('crit')">Критично</button>
+          <button class="ev-fbtn" data-lvl="warn" onclick="setEvFilter('warn')">Внимание</button>
+          <button class="ev-fbtn" data-lvl="ok" onclick="setEvFilter('ok')">Восстановление</button>
+        </div>
+        <div class="ev-actions">
+          <button class="btn-ghost" onclick="loadEvents()">Обновить</button>
+          <button class="btn-ghost" id="btn-copy-ev" onclick="copyEvents()">Копировать</button>
+          <button class="btn-ghost" id="btn-clear-ev" onclick="clearEvents()">Очистить</button>
+        </div>
+      </div>
+      <div id="ev-list" class="ev-list">
+        <div class="ev-empty">Загрузка журнала событий...</div>
+      </div>
+      <details class="ev-legend">
+        <summary>Какие критические события и пороги отслеживаются?</summary>
+        <div class="ev-legend-grid">
+          <div><b>Перегрев ЦП:</b> от 80°C (норма &lt; 74°C)</div>
+          <div><b>Перегрев Wi-Fi:</b> от 82°C (норма &lt; 75°C)</div>
+          <div><b>Перегрев USB (S.M.A.R.T.):</b> от 55°C (норма &lt; 49°C)</div>
+          <div><b>Нехватка ОЗУ:</b> ≥ 92% и &lt; 35 МБ свободно</div>
+          <div><b>OOM-киллер:</b> принудительное завершение процессов</div>
+          <div><b>Переполнение Swap:</b> от 85% (норма &lt; 70%)</div>
+          <div><b>Ошибки USB (dmesg):</b> сбои I/O, ext4/f2fs</div>
+          <div><b>USB Read-Only:</b> отвал /opt в режим «только чтение»</div>
+          <div><b>Переполнение диска:</b> /opt ≥ 92% или /tmp ≥ 88%</div>
+          <div><b>Перегрузка ЦП (LA 5м):</b> ≥ 2.0 × число ядер</div>
+          <div><b>Зависание в I/O (D):</b> процесс завис на диске</div>
+          <div><b>Шторм NAT / Сбой веб-сервера / Ребут:</b> ≥ 5000 NAT, перезапуск etop-httpd или роутера</div>
+        </div>
+      </details>
+    </div>
+  </details>
+
   <div class="toolbar">
     <div class="tabs">
       <button class="tab" data-src="all" onclick="setFilter('all')">Все</button>
@@ -368,7 +448,7 @@
 </div>
 
 <script>
-const UI_VER = '0.0.7';
+const UI_VER = '0.0.8';
 function reloadIfStale(serverVer) {
   if (!serverVer || serverVer === UI_VER) return false;
   try {
@@ -383,6 +463,7 @@ const PROC_INFO = {
   ndm: "Главный управляющий демон KeeneticOS. Отвечает за маршрутизацию, Wi-Fi, фаервол, веб-интерфейс и USB.",
   nginx: "Встроенный веб-сервер и обратный прокси KeeneticOS (веб-интерфейс роутера и KeenDNS/CrazeDNS).",
   "etop-httpd": "Веб-сервер Keenetic CPU/RAM Monitor (симлинк на lighttpd для защиты от killall lighttpd).",
+  "S99entware-top-": "Фоновый контроллер критических событий и сторож Keenetic Monitor (проверка раз в 60с, 0 записей на диск в норме).",
   lighttpd: "Лёгкий веб-сервер. В KeeneticOS обслуживает WebDAV/Captive Portal; в Entware — веб-панели и сервисы.",
   transmissiond: "Торрент-клиент Transmission. Скачивает и раздаёт торренты на подключённый USB-накопитель.",
   https_dns_proxy: "Системный прокси DNS-over-HTTPS (DoH) для шифрования DNS-запросов.",
@@ -555,6 +636,252 @@ expBox.addEventListener('toggle', () => {
     poll(false);
   }
 });
+
+const EVENT_INFO = {
+  cpu_temp: {
+    title: "Перегрев процессора (ЦП)",
+    okTitle: "Температура ЦП в норме",
+    desc: "Процессор нагрелся выше безопасного порога 80°C. Возможны троттлинг, тормоза или перезагрузка. Проверьте вентиляцию корпуса, уберите предметы с роутера и оцените загрузку CPU.",
+    okDesc: "Температура процессора опустилась ниже 74°C и вернулась в безопасный диапазон."
+  },
+  wifi_temp: {
+    title: "Перегрев радиомодулей Wi-Fi",
+    okTitle: "Температура Wi-Fi в норме",
+    desc: "Чип Wi-Fi (2.4 или 5 ГГц) нагрелся до 82°C и выше. При таком нагреве могут отваливаться беспроводные клиенты и падать скорость. Улучшите охлаждение роутера.",
+    okDesc: "Температура радиомодулей Wi-Fi снизилась ниже 75°C."
+  },
+  usb_temp: {
+    title: "Перегрев USB-накопителя",
+    okTitle: "Температура USB-диска в норме",
+    desc: "Накопитель по данным S.M.A.R.T. нагрелся до 55°C или выше. Длительная работа при такой температуре ускоряет износ HDD/SSD — отодвиньте диск от тёплого корпуса роутера.",
+    okDesc: "Температура USB-накопителя опустилась ниже 49°C."
+  },
+  ram_high: {
+    title: "Критическая нехватка ОЗУ",
+    okTitle: "Свободная ОЗУ восстановлена",
+    desc: "Оперативная память заполнена на 92% и более (осталось меньше 35 МБ). Есть риск срабатывания OOM-киллера и остановки сервисов. Проверьте самые прожорливые процессы в таблице.",
+    okDesc: "Загрузка оперативной памяти снизилась ниже 85%."
+  },
+  oom: {
+    title: "Срабатывание OOM-киллера (нехватка памяти)",
+    desc: "Оперативная память полностью закончилась, и ядро Linux принудительно убило процесс, чтобы спасти роутер от зависания. Проверьте, подключён ли Swap, и снизьте число тяжёлых сервисов."
+  },
+  swap_high: {
+    title: "Переполнение файла подкачки (Swap)",
+    okTitle: "Использование Swap снизилось",
+    desc: "Swap заполнен на 85% и выше. Роутер активно сбрасывает память на USB-диск, из-за чего интерфейс и сервисы могут заметно тормозить.",
+    okDesc: "Заполнение Swap опустилось ниже 70%."
+  },
+  usb_io_err: {
+    title: "Ошибки чтения/записи USB-накопителя",
+    desc: "В журнале ядра (dmesg) появились ошибки ввода-вывода USB или файловой системы (ext4/f2fs). Чаще всего причина — нехватка питания порта USB, плохой кабель/хаб или износ диска/флешки."
+  },
+  opt_ro: {
+    title: "USB-накопитель (/opt) перешёл в режим «только чтение»",
+    okTitle: "Запись на раздел /opt восстановлена",
+    desc: "После сбоя ядро перевело файловую систему /opt в режим read-only для защиты данных. Сервисы Entware не могут сохранять изменения. Рекомендуется проверить диск (fsck) и питание USB.",
+    okDesc: "Раздел /opt снова смонтирован с правом записи (read-write)."
+  },
+  opt_full: {
+    title: "Заканчивается место на USB (/opt)",
+    okTitle: "Свободное место на /opt восстановлено",
+    desc: "Накопитель Entware заполнен на 92% и более. При 100% сервисы, базы данных и загрузки перестанут работать. Удалите лишние файлы, торренты или старые бэкапы.",
+    okDesc: "Заполненность раздела /opt опустилась ниже 85%."
+  },
+  tmp_full: {
+    title: "Переполнение временной RAM-памяти (/tmp)",
+    okTitle: "Раздел /tmp очистился",
+    desc: "Временный раздел /tmp в оперативной памяти заполнен на 88% и выше. Обычно его забивают разросшиеся логи или временные файлы скриптов.",
+    okDesc: "Заполненность раздела /tmp снизилась ниже 75%."
+  },
+  la_high: {
+    title: "Длительная перегрузка процессора",
+    okTitle: "Нагрузка на процессор снизилась",
+    desc: "Средняя очередь процессов за 5 минут (Load Average) превысила 2.0 на ядро. Роутер стабильно не успевает обрабатывать задачи — проверьте верхние строки таблицы по CPU и I/O Wait.",
+    okDesc: "Очередь процессов (Load Average за 5 мин) вернулась в норму."
+  },
+  proc_d: {
+    title: "Зависшие процессы в ожидании диска (D-state)",
+    okTitle: "Зависшие процессы I/O отвисли",
+    desc: "Один или несколько процессов намертво застряли в состоянии D (непрерываемое ожидание ввода-вывода). Обычно это признак подвисшего USB-накопителя или сбоя файловой системы.",
+    okDesc: "Зависших процессов в состоянии D больше нет."
+  },
+  nat_high: {
+    title: "Аномально много сетевых соединений (NAT)",
+    okTitle: "Количество NAT-сессий снизилось",
+    desc: "Открыто 5000 и более одновременных NAT-сессий (или таблица conntrack заполнена ≥ 90%). Частая причина — торренты без лимита соединений, сканирование сети или петля трафика.",
+    okDesc: "Количество активных сетевых соединений вернулось к обычному уровню."
+  },
+  reboot: {
+    title: "Роутер был перезагружен",
+    desc: "Фоновый монитор зафиксировал запуск сразу после старта системы. Если вы не перезагружали роутер вручную, проверьте события выше — там может быть причина (перегрев, OOM или отключение питания)."
+  },
+  httpd_restart: {
+    title: "Веб-сервер монитора автоматически перезапущен",
+    desc: "Процесс веб-интерфейса (etop-httpd) неожиданно остановился, но встроенный сторож обнаружил это и поднял его обратно. Если событие повторяется — проверьте строку деталей ниже."
+  },
+  httpd_down: {
+    title: "Не удалось запустить веб-сервер монитора",
+    desc: "Сторож попытался перезапустить etop-httpd, но запуск завершился ошибкой. Проверьте порт в /opt/etc/lighttpd/entware-top.conf и лог /tmp/entware-top-error.log."
+  }
+};
+
+const LVL_LABELS = { crit: 'Критично', warn: 'Внимание', ok: 'Норма', info: 'Инфо' };
+const LVL_PILL = { crit: 'bad', warn: 'warn', ok: '', info: 'mute' };
+
+let evCache = [];
+let evFilter = 'all';
+let evMonitorRunning = true;
+let lastEvSig = '';
+
+const evBox = document.getElementById('ev-box');
+evBox.addEventListener('toggle', () => {
+  document.getElementById('ev-tag').textContent = evBox.open ? 'Свернуть' : 'Раскрыть';
+  if (evBox.open) loadEvents();
+});
+
+function setEvFilter(lvl) {
+  evFilter = lvl;
+  document.querySelectorAll('.ev-fbtn').forEach(b => {
+    b.classList.toggle('active', b.dataset.lvl === lvl);
+  });
+  renderEvents();
+}
+
+function updateEvBadge(tot, crit) {
+  const pill = document.getElementById('ev-pill');
+  if (!pill) return;
+  if (crit > 0) {
+    pill.textContent = `${crit} критич. (${tot})`;
+    pill.className = 'pill bad';
+  } else if (tot > 0) {
+    pill.textContent = `Событий: ${tot}`;
+    pill.className = 'pill warn';
+  } else {
+    pill.textContent = 'Ошибок нет';
+    pill.className = 'pill';
+  }
+  const sig = `${tot}:${crit}`;
+  if (sig !== lastEvSig) {
+    lastEvSig = sig;
+    if (evBox.open) loadEvents();
+  }
+}
+
+function describeEvent(ev) {
+  const info = EVENT_INFO[ev.code];
+  const isOk = ev.lvl === 'ok';
+  if (!info) {
+    return {
+      title: ev.code || 'Системное событие',
+      desc: ev.extra || 'Зафиксировано системное событие роутера.'
+    };
+  }
+  return {
+    title: (isOk && info.okTitle) ? info.okTitle : info.title,
+    desc: (isOk && info.okDesc) ? info.okDesc : info.desc
+  };
+}
+
+function renderEvents() {
+  const box = document.getElementById('ev-list');
+  const filtered = evCache.filter(ev => evFilter === 'all' || ev.lvl === evFilter);
+  if (filtered.length === 0) {
+    if (evCache.length === 0) {
+      const monNote = evMonitorRunning
+        ? 'Фоновый контроль активен (проверка каждые 60 сек, запись на USB только при реальных сбоях).'
+        : 'Фоновый контроллер сейчас не запущен — выполните перезапуск сервиса S99entware-top-web.';
+      box.innerHTML = `<div class="ev-empty"><b>Критических событий и ошибок не зафиксировано.</b><br>${monNote}</div>`;
+    } else {
+      box.innerHTML = `<div class="ev-empty">В выбранной категории событий нет.</div>`;
+    }
+    return;
+  }
+
+  box.innerHTML = filtered.map(ev => {
+    const d = describeEvent(ev);
+    const lvlCls = ['crit', 'warn', 'ok', 'info'].includes(ev.lvl) ? ev.lvl : 'info';
+    const pillCls = LVL_PILL[lvlCls] != null ? LVL_PILL[lvlCls] : 'mute';
+    const lvlText = LVL_LABELS[lvlCls] || 'Инфо';
+    return `
+      <div class="ev-card ${lvlCls}">
+        <div class="ev-top">
+          <div class="ev-title-wrap">
+            <span class="pill ${pillCls}">${lvlText}</span>
+            <span class="ev-title">${esc(d.title)}</span>
+            ${ev.val ? `<span class="ev-val">${esc(ev.val)}</span>` : ''}
+          </div>
+          <span class="ev-time">${esc(ev.ts)}</span>
+        </div>
+        <div class="ev-desc">${esc(d.desc)}</div>
+        ${ev.extra ? `<div class="ev-extra">Детали: ${esc(ev.extra)}</div>` : ''}
+      </div>`;
+  }).join('');
+}
+
+async function loadEvents() {
+  const box = document.getElementById('ev-list');
+  try {
+    const r = await fetch('/cgi-bin/stats?action=events&t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const res = await r.json();
+    if (!res.ok) throw new Error(res.error || 'error');
+    evCache = Array.isArray(res.events) ? res.events : [];
+    evMonitorRunning = res.monitor_running !== false;
+    const critCnt = evCache.filter(e => e.lvl === 'crit').length;
+    lastEvSig = `${evCache.length}:${critCnt}`;
+    updateEvBadge(evCache.length, critCnt);
+    renderEvents();
+  } catch (e) {
+    box.innerHTML = `<div class="ev-empty">Не удалось загрузить журнал событий.</div>`;
+  }
+}
+
+async function clearEvents() {
+  if (evCache.length === 0) return;
+  if (!confirm('Очистить журнал критических событий?')) return;
+  const btn = document.getElementById('btn-clear-ev');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/cgi-bin/update?action=clear_events&t=' + Date.now(), { method: 'POST', cache: 'no-store' });
+    const res = await r.json();
+    if (res.ok) {
+      evCache = [];
+      lastEvSig = '0:0';
+      updateEvBadge(0, 0);
+      renderEvents();
+    }
+  } catch (e) {
+    alert('Не удалось очистить журнал');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function copyEvents() {
+  const btn = document.getElementById('btn-copy-ev');
+  const lines = evCache.map(ev => {
+    const d = describeEvent(ev);
+    const lvl = LVL_LABELS[ev.lvl] || ev.lvl;
+    return `[${ev.ts}] [${lvl}] ${d.title}${ev.val ? ' (' + ev.val + ')' : ''}${ev.extra ? ' — ' + ev.extra : ''}`;
+  });
+  const text = lines.length ? lines.join('\n') : 'Критических событий и ошибок не зафиксировано.';
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    const orig = btn.textContent;
+    btn.textContent = 'Скопировано!';
+    setTimeout(() => { btn.textContent = orig; }, 1400);
+  } catch (e) {}
+}
 
 function updateUIState() {
   document.querySelectorAll('.tab').forEach(b => {
@@ -880,6 +1207,10 @@ function renderExp(e) {
 
 function render(d) {
   lastData = d;
+  d.total = d.total || { procs: 0, procs_d: 0, procs_z: 0, cpu: 0, mem_mb: 0 };
+  d.entware = d.entware || { procs: 0, cpu: 0, mem_mb: 0 };
+  d.apps = Array.isArray(d.apps) ? d.apps : [];
+  if (d.ev_tot != null) updateEvBadge(Number(d.ev_tot || 0), Number(d.ev_crit || 0));
   const metric = d.mem_metric || '~PSS';
   document.getElementById('th-mem').textContent = metric;
 
@@ -1013,7 +1344,14 @@ async function poll(forceExp) {
       url += '&exp=1';
       if (forceExp) url += '&force=1';
     }
-    const r = await fetch(url, { cache: 'no-store' });
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const reqTimer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
+    let r;
+    try {
+      r = await fetch(url, ctrl ? { cache: 'no-store', signal: ctrl.signal } : { cache: 'no-store' });
+    } finally {
+      if (reqTimer) clearTimeout(reqTimer);
+    }
     if (r.ok) {
       const data = await r.json();
       if (reloadIfStale(data.ui_ver)) return;

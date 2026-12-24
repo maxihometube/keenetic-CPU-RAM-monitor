@@ -4,13 +4,73 @@ export PATH=/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin
 printf "Content-Type: application/json; charset=utf-8\r\n"
 printf "Cache-Control: no-store, no-cache, must-revalidate\r\n\r\n"
 
+# Быстрая выдача журнала критических событий (?action=events) без сканирования /proc
+case "$QUERY_STRING" in
+    *action=events*)
+        MON_RUN="false"
+        if [ -r /opt/var/run/entware-top-mon.pid ]; then
+            read -r mpid < /opt/var/run/entware-top-mon.pid 2>/dev/null
+            case "$mpid" in
+                ''|*[!0-9]*) ;;
+                *)
+                    if [ -r "/proc/${mpid}/cmdline" ]; then
+                        case "$(tr '\0' ' ' < "/proc/${mpid}/cmdline" 2>/dev/null)" in
+                            *S99entware-top-web*_monitor*) MON_RUN="true" ;;
+                        esac
+                    fi
+                    ;;
+            esac
+        fi
+        LOG1="/opt/var/log/entware-top-events.log"
+        LOG2="/tmp/entware-top-events.log"
+        {
+            [ -r "$LOG1" ] && cat "$LOG1"
+            [ -r "$LOG2" ] && cat "$LOG2"
+        } | awk -F'\t' -v mrun="$MON_RUN" '
+        function jesc(s) {
+            gsub(/[\001-\037]/, " ", s)
+            gsub(/\\/, "\\\\&", s)
+            gsub(/"/, "\\\"", s)
+            return s
+        }
+        NF >= 3 {
+            n++
+            ts[n] = $1; lvl[n] = $2; code[n] = $3; val[n] = $4; ex[n] = $5
+            ord[n] = n
+        }
+        END {
+            # Стабильная сортировка по времени (новые сверху) без внешних форков
+            for (i = 2; i <= n; i++) {
+                key = ord[i]
+                j = i - 1
+                while (j >= 1 && (ts[ord[j]] < ts[key] || (ts[ord[j]] == ts[key] && ord[j] < key))) {
+                    ord[j + 1] = ord[j]
+                    j--
+                }
+                ord[j + 1] = key
+            }
+            printf "{\"ok\":true,\"monitor_running\":%s,\"events\":[", mrun
+            first = 1
+            for (k = 1; k <= n; k++) {
+                i = ord[k]
+                if (!first) printf ","
+                first = 0
+                printf "{\"ts\":\"%s\",\"lvl\":\"%s\",\"code\":\"%s\",\"val\":\"%s\",\"extra\":\"%s\"}",
+                    jesc(ts[i]), jesc(lvl[i]), jesc(code[i]), jesc(val[i]), jesc(ex[i])
+            }
+            printf "]}\n"
+        }'
+        exit 0
+        ;;
+esac
+
 PREV="/tmp/.etop_prev"
 PREV_NEW="/tmp/.etop_prev_$$"
 TMP_EXE="/tmp/.etop_exe_$$"
 PKG_MAP="/tmp/entware_pkg_map"
 ENV_CACHE="/tmp/.etop_env"
 EXP_CACHE="/tmp/.etop_exp"
-trap 'rm -f "$PREV_NEW" "$TMP_EXE" "${ENV_CACHE}_$$" "${EXP_CACHE}_$$"' EXIT
+trap 'rm -f "$PREV_NEW" "$TMP_EXE" "${ENV_CACHE}_$$" "${EXP_CACHE}_$$" "/tmp/.etop_ev_cnt_$$"' EXIT
 
 WANT_EXP=0
 FORCE_EXP=0
@@ -153,10 +213,10 @@ if [ "$WANT_EXP" = "1" ]; then
         EXP_WIFI5="null"
         EXP_NAT_CNT="null"
         if command -v ndmc >/dev/null 2>&1; then
-            w0=$(ndmc -c "show interface WifiMaster0" 2>/dev/null | awk '/temperature:/ { gsub(/[^0-9.-]/, "", $2); print $2; exit }')
-            w1=$(ndmc -c "show interface WifiMaster1" 2>/dev/null | awk '/temperature:/ { gsub(/[^0-9.-]/, "", $2); print $2; exit }')
-            case "$w0" in ''|*[!0-9.-]*) ;; *) EXP_WIFI24="$w0" ;; esac
-            case "$w1" in ''|*[!0-9.-]*) ;; *) EXP_WIFI5="$w1" ;; esac
+            w0=$(ndmc -c "show interface WifiMaster0" 2>/dev/null | awk '/temperature:/ { gsub(/[^0-9.-]/, "", $2); if ($2 ~ /^-?[0-9]+(\.[0-9]+)?$/) { print $2; exit } }')
+            w1=$(ndmc -c "show interface WifiMaster1" 2>/dev/null | awk '/temperature:/ { gsub(/[^0-9.-]/, "", $2); if ($2 ~ /^-?[0-9]+(\.[0-9]+)?$/) { print $2; exit } }')
+            [ -n "$w0" ] && EXP_WIFI24="$w0"
+            [ -n "$w1" ] && EXP_WIFI5="$w1"
 
             # На KeeneticOS без полноценного nf_conntrack считаем активные NAT-сессии через ndmc
             if [ "$CT_KERNEL_OK" = "0" ]; then
@@ -182,7 +242,7 @@ if [ "$WANT_EXP" = "1" ]; then
 
         # Ошибки USB/FS и OOM в dmesg за один проход awk
         read EXP_USB_ERR EXP_OOM_CNT << EOF_DMESG
-$(dmesg 2>/dev/null | awk 'BEGIN{io=0;oom=0} { l=tolower($0); if (l ~ /i\/o error|ext4-fs error|blk_update_request|buffer i\/o|f2fs-fs error/) io++; if (l ~ /out of memory|killed process/) oom++ } END { print io, oom }')
+$(dmesg 2>/dev/null | awk 'BEGIN{io=0;ok=0;oh=0} { l=tolower($0); if (l ~ /i\/o error|ext4-fs error|blk_update_request|buffer i\/o|f2fs-fs error/) io++; if (l ~ /killed process/) ok++; else if (l ~ /out of memory/) oh++ } END { print io, (ok > 0 ? ok : oh) }')
 EOF_DMESG
         [ -z "$EXP_USB_ERR" ] && EXP_USB_ERR=0
         [ -z "$EXP_OOM_CNT" ] && EXP_OOM_CNT=0
@@ -297,8 +357,29 @@ fi
 ls -l /proc/[0-9]*/exe 2>/dev/null > "$TMP_EXE"
 
 # Один проход по /proc: CPU, iowait, память (PSS или statm ~PSS), кэш python cmdline
+EV_TOT=0
+EV_CRIT=0
+EV_CNT_FILE="/tmp/.etop_ev_cnt"
+if [ -r "$EV_CNT_FILE" ]; then
+    read -r EV_TOT EV_CRIT < "$EV_CNT_FILE" 2>/dev/null
+elif [ -s /opt/var/log/entware-top-events.log ] || [ -s /tmp/entware-top-events.log ]; then
+    for lf in /opt/var/log/entware-top-events.log /tmp/entware-top-events.log; do
+        [ -s "$lf" ] || continue
+        while IFS='	' read -r _ elvl _; do
+            [ -z "$elvl" ] && continue
+            EV_TOT=$((EV_TOT + 1))
+            [ "$elvl" = "crit" ] && EV_CRIT=$((EV_CRIT + 1))
+        done < "$lf"
+    done
+    printf '%s %s\n' "$EV_TOT" "$EV_CRIT" > "${EV_CNT_FILE}_$$" 2>/dev/null && mv -f "${EV_CNT_FILE}_$$" "$EV_CNT_FILE" 2>/dev/null
+fi
+case "$EV_TOT" in ''|*[!0-9]*) EV_TOT=0 ;; esac
+case "$EV_CRIT" in ''|*[!0-9]*) EV_CRIT=0 ;; esac
+
 printf '%s\n' /proc/[0-9]* | awk \
     -v self="$$" \
+    -v ev_tot="$EV_TOT" \
+    -v ev_crit="$EV_CRIT" \
     -v page_kb="$PAGE_KB" \
     -v cores="$CPU_CORES" \
     -v has_rollup="$HAS_ROLLUP" \
@@ -479,6 +560,7 @@ BEGIN {
                     break
                 }
                 if (script != "") {
+                    gsub(/\|/, "_", script)
                     name = orig_name " (" script ")"
                     cached_n = name
                 }
@@ -521,13 +603,13 @@ END {
     tot_cpu = 0; tot_mem = 0; tot_cnt = 0
     ent_cpu = 0; ent_mem = 0; ent_cnt = 0
     metric = used_pss ? "PSS" : "~PSS"
-    printf "{\"ui_ver\":\"0.0.7\",\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[", metric, sys_cpu_used, sys_cpu_free, cpu_temp, mtot / 1024.0, mused / 1024.0, mavail / 1024.0, stot / 1024.0, sused / 1024.0, upsec
+    printf "{\"ui_ver\":\"0.0.8\",\"ev_tot\":%d,\"ev_crit\":%d,\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[", ev_tot + 0, ev_crit + 0, metric, sys_cpu_used, sys_cpu_free, cpu_temp, mtot / 1024.0, mused / 1024.0, mavail / 1024.0, stot / 1024.0, sused / 1024.0, upsec
     first = 1
     for (key in app_cnt) {
         split(key, k, "|")
         name = k[1]; pkg = k[2]; src = k[3]
-        gsub(/[\001-\037]/, " ", name); gsub(/\\/, "\\\\", name); gsub(/"/, "\\\"", name)
-        gsub(/[\001-\037]/, " ", pkg);  gsub(/\\/, "\\\\", pkg);  gsub(/"/, "\\\"", pkg)
+        gsub(/[\001-\037]/, " ", name); gsub(/\\/, "\\\\&", name); gsub(/"/, "\\\"", name)
+        gsub(/[\001-\037]/, " ", pkg);  gsub(/\\/, "\\\\&", pkg);  gsub(/"/, "\\\"", pkg)
 
         if (used_pss) {
             mkb = app_mem[key]

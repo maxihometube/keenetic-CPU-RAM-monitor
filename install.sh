@@ -13,7 +13,7 @@ INIT_FILE="/opt/etc/init.d/S99entware-top-web"
 if [ "$1" = "uninstall" ]; then
     echo "Удаление Keenetic CPU/RAM Monitor..."
     [ -x "$INIT_FILE" ] && "$INIT_FILE" stop || true
-    rm -rf "$WWW_DIR" "$CONF_FILE" "$INIT_FILE" /opt/sbin/etop-httpd /opt/var/run/entware-top-web.pid /opt/var/run/entware-top.conf /tmp/entware-top-error.log /tmp/entware_pkg_map /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp
+    rm -rf "$WWW_DIR" "$CONF_FILE" "$INIT_FILE" /opt/sbin/etop-httpd /opt/var/run/entware-top-web.pid /opt/var/run/entware-top-mon.pid /opt/var/run/entware-top.conf /opt/var/log/entware-top-events.log /tmp/entware-top-events.log /tmp/entware-top-error.log /tmp/entware_pkg_map /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp /tmp/.etop_ev_cnt /tmp/.etop_mon_state /tmp/.etop_mon_boot
     echo "Готово."
     exit 0
 fi
@@ -27,13 +27,13 @@ fi
 echo "==> Загрузка файлов из GitHub (${REPO})..."
 mkdir -p "${WWW_DIR}/cgi-bin" /opt/etc/lighttpd /opt/etc/init.d
 
-curl -fsSL "${BASE_URL}/www/index.html?t=${TS}" -o "${WWW_DIR}/index.html"
-curl -fsSL "${BASE_URL}/www/cgi-bin/stats?t=${TS}" -o "${WWW_DIR}/cgi-bin/stats"
-curl -fsSL "${BASE_URL}/www/cgi-bin/update?t=${TS}" -o "${WWW_DIR}/cgi-bin/update"
-curl -fsSL "${BASE_URL}/init.d/S99entware-top-web?t=${TS}" -o "${INIT_FILE}"
+curl -fsSL -H "Cache-Control: no-cache" "${BASE_URL}/www/index.html?t=${TS}" -o "${WWW_DIR}/index.html"
+curl -fsSL -H "Cache-Control: no-cache" "${BASE_URL}/www/cgi-bin/stats?t=${TS}" -o "${WWW_DIR}/cgi-bin/stats"
+curl -fsSL -H "Cache-Control: no-cache" "${BASE_URL}/www/cgi-bin/update?t=${TS}" -o "${WWW_DIR}/cgi-bin/update"
+curl -fsSL -H "Cache-Control: no-cache" "${BASE_URL}/init.d/S99entware-top-web?t=${TS}" -o "${INIT_FILE}"
 
 if [ ! -f "$CONF_FILE" ]; then
-    curl -fsSL "${BASE_URL}/config/entware-top.conf?t=${TS}" -o "${CONF_FILE}"
+    curl -fsSL -H "Cache-Control: no-cache" "${BASE_URL}/config/entware-top.conf?t=${TS}" -o "${CONF_FILE}"
 else
     sed -i 's|"/var/run/entware-top-web.pid"|"/opt/var/run/entware-top-web.pid"|g' "$CONF_FILE" 2>/dev/null || true
     if ! grep -q 'server.errorlog' "$CONF_FILE" 2>/dev/null; then
