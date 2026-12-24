@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
-<title>Keenetic Monitor v0.0.8</title>
+<title>Keenetic Monitor v0.0.9</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M8 36h10l6-16 8 28 7-18 5 6h12' fill='none' stroke='%2334d399' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='52' cy='16' r='5' fill='%2338bdf8'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; }
@@ -60,6 +60,9 @@
   .card .val { font-size: 19px; font-weight: 700; margin-top: 4px; color: #38bdf8; font-variant-numeric: tabular-nums; letter-spacing: -0.2px; }
   .card .val.ok { color: #34d399; }
   .card .sub { font-size: 11.5px; color: #94a3b8; margin-top: 3px; line-height: 1.35; }
+  .sub-kern { font-size: 10.5px; color: #64748b; margin-top: 2px; line-height: 1.3; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 0 7px; cursor: help; }
+  .sub-kern .k-warn { color: #fbbf24; font-weight: 600; }
+  .sub-kern .k-bad { color: #f87171; font-weight: 600; }
   .card-foot { margin-top: auto; padding-top: 10px; }
   .card-bar { height: 5px; background: #26344d; border-radius: 3px; overflow: hidden; }
   .card-bar > span { display: block; height: 100%; border-radius: 3px; background: #34d399; transition: width .3s, background-color .3s; }
@@ -177,6 +180,7 @@
     .card { padding: 10px 11px; min-height: 128px; }
     .card .val { font-size: 16px; }
     .card .sub { font-size: 11px; }
+    .sub-kern { font-size: 10px; gap: 0 5px; }
     .spark-svg { height: 22px; }
     .spark-meta { font-size: 10px; }
     .spark-ph { height: 35px; font-size: 10.5px; }
@@ -201,7 +205,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Keenetic Monitor <span class="ver">v0.0.8</span><a class="gh-link" href="https://github.com/maxihometube/keenetic-CPU-RAM-monitor" target="_blank" rel="noopener noreferrer" title="Страница проекта на GitHub" aria-label="Страница проекта на GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a></h1>
+    <h1>Keenetic Monitor <span class="ver">v0.0.9</span><a class="gh-link" href="https://github.com/maxihometube/keenetic-CPU-RAM-monitor" target="_blank" rel="noopener noreferrer" title="Страница проекта на GitHub" aria-label="Страница проекта на GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a></h1>
     <div class="hdr-right">
       <div class="meta" id="status">Загрузка...</div>
       <button class="btn-icon" id="btn-refresh" onclick="manualRefresh()" title="Обновить данные сейчас" aria-label="Обновить данные сейчас">
@@ -230,6 +234,7 @@
       </div>
       <div class="val" id="tot-cpu">—</div>
       <div class="sub" id="sub-cpu">Entware: —</div>
+      <div class="sub-kern" id="sub-cpu-kern" title="Нагрузка ядра вне таблицы процессов: sirq — сетевые прерывания (NAT, Wi-Fi, NFQUEUE), irq — аппаратные прерывания, io — ожидание диска (USB/Swap)">sirq — · irq — · io —</div>
       <div class="card-foot">
         <div class="card-bar"><span id="bar-cpu" style="width:0%"></span></div>
         <div class="spark-wrap" id="spark-cpu-wrap" style="display:none">
@@ -456,7 +461,7 @@
 </div>
 
 <script>
-const UI_VER = '0.0.8';
+const UI_VER = '0.0.9';
 function reloadIfStale(serverVer) {
   if (!serverVer || serverVer === UI_VER) return false;
   try {
@@ -1264,6 +1269,17 @@ function render(d) {
   const cpuFree = d.cpu_free_pct != null ? d.cpu_free_pct : Math.max(0, 100 - cpuUsed);
   document.getElementById('tot-cpu').textContent = cpuUsed.toFixed(1) + '% / ' + cpuFree.toFixed(1) + '%';
   document.getElementById('sub-cpu').textContent = 'Entware: ' + d.entware.cpu.toFixed(1) + '%';
+  const kernEl = document.getElementById('sub-cpu-kern');
+  if (kernEl) {
+    const sirq = Number(d.cpu_sirq_pct || 0);
+    const irq = Number(d.cpu_irq_pct || 0);
+    const iow = Number(d.cpu_iowait_pct || 0);
+    const kCls = (v, w, b) => v >= b ? 'k-bad' : v >= w ? 'k-warn' : '';
+    kernEl.innerHTML =
+      `<span class="${kCls(sirq, 15, 30)}">sirq ${sirq.toFixed(1)}%</span>` +
+      `<span class="${kCls(irq, 10, 20)}">irq ${irq.toFixed(1)}%</span>` +
+      `<span class="${kCls(iow, 10, 25)}">io ${iow.toFixed(1)}%</span>`;
+  }
   const barCpu = document.getElementById('bar-cpu');
   barCpu.style.width = Math.min(100, cpuUsed) + '%';
   barCpu.className = cpuUsed >= 85 ? 'bad' : cpuUsed >= 65 ? 'warn' : '';

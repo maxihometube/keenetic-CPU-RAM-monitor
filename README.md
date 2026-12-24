@@ -1,6 +1,6 @@
 # Keenetic CPU & RAM Monitor
 
-![Version](https://img.shields.io/badge/version-0.0.8-blue)
+![Version](https://img.shields.io/badge/version-0.0.9-blue)
 ![Platform](https://img.shields.io/badge/platform-Keenetic%20%2B%20Entware-informational)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -65,6 +65,10 @@ curl -fsSL https://raw.githubusercontent.com/maxihometube/keenetic-CPU-RAM-monit
 ```
 
 ## История изменений
+
+### v0.0.9
+- В карточку **CPU** добавлена компактная разбивка нагрузки ядра вне таблицы процессов (`sirq`, `irq`, `io`) с цветовой подсветкой при повышенной нагрузке и всплывающей подсказкой — сразу видно, сколько процентов уходит на сетевые прерывания (NAT/Wi-Fi/NFQUEUE), аппаратные прерывания и ожидание диска.
+- Расчёт `sirq` и `irq` выполняется из уже читаемого `/proc/stat` за 0 дополнительных форков с сохранением совместимости со старым кэшем `/tmp/.etop_prev`.
 
 ### v0.0.8
 - Добавлен **журнал критических событий и ошибок** с понятными описаниями прямо в веб-интерфейсе: отслеживает перегрев ЦП (≥80°C), Wi-Fi (≥82°C), USB (≥55°C), критическую ОЗУ (≥92%), OOM-киллер, ошибки USB/read-only `/opt`, переполнение `/opt` и `/tmp`, Swap (≥85%), перегрузку LA5, зависшие процессы (`D`), шторм NAT (≥5000) и перезагрузки.

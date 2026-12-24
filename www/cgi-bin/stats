@@ -363,7 +363,9 @@ if [ "$NEED_SLEEP" = "1" ]; then
             for (i = 2; i <= n; i++) tot += c[i]
             idle = c[5] + c[6]
             iow = c[6] + 0
-            print "CPU|" tot "|" idle "|" iow
+            irq = c[7] + 0
+            sirq = c[8] + 0
+            print "CPU|" tot "|" idle "|" iow "|" irq "|" sirq
         }
         close("/proc/stat")
     }
@@ -483,6 +485,11 @@ BEGIN {
             cpu1 = t[2] + 0
             idle1 = t[3] + 0
             iow1 = t[4] + 0
+            if (t[5] != "" && t[6] != "") {
+                irq1 = t[5] + 0
+                sirq1 = t[6] + 0
+                has_irq1 = 1
+            }
         } else if (t[1] == "P") {
             t1[t[2]] = t[3] + 0
             st1[t[2]] = t[4]
@@ -514,16 +521,27 @@ BEGIN {
         for (i = 2; i <= n; i++) cpu2 += c[i]
         idle2 = c[5] + c[6]
         iow2 = c[6] + 0
+        irq2 = c[7] + 0
+        sirq2 = c[8] + 0
     }
     close("/proc/stat")
-    print "CPU|" cpu2 "|" idle2 "|" iow2 > prevnew
+    print "CPU|" cpu2 "|" idle2 "|" iow2 "|" irq2 "|" sirq2 > prevnew
 
     dcpu = cpu2 - cpu1; if (dcpu <= 0) dcpu = 1
     didle = idle2 - idle1; if (didle < 0) didle = 0; if (didle > dcpu) didle = dcpu
     diow = iow2 - iow1; if (diow < 0) diow = 0; if (diow > dcpu) diow = dcpu
+    if (has_irq1) {
+        dirq = irq2 - irq1; if (dirq < 0) dirq = 0; if (dirq > dcpu) dirq = dcpu
+        dsirq = sirq2 - sirq1; if (dsirq < 0) dsirq = 0; if (dsirq > dcpu) dsirq = dcpu
+    } else {
+        dirq = 0
+        dsirq = 0
+    }
     sys_cpu_used = ((dcpu - didle) * 100.0) / dcpu
     sys_cpu_free = 100.0 - sys_cpu_used
     sys_iow_pct = (diow * 100.0) / dcpu
+    sys_irq_pct = (dirq * 100.0) / dcpu
+    sys_sirq_pct = (dsirq * 100.0) / dcpu
 
     while ((getline line < "/proc/meminfo") > 0) {
         split(line, m)
@@ -661,7 +679,7 @@ END {
     tot_cpu = 0; tot_mem = 0; tot_cnt = 0
     ent_cpu = 0; ent_mem = 0; ent_cnt = 0
     metric = used_pss ? "PSS" : "~PSS"
-    printf "{\"ui_ver\":\"0.0.8\",\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[", ev_tot + 0, ev_crit + 0, ev_new + 0, ev_new_crit + 0, metric, sys_cpu_used, sys_cpu_free, cpu_temp, mtot / 1024.0, mused / 1024.0, mavail / 1024.0, stot / 1024.0, sused / 1024.0, upsec
+    printf "{\"ui_ver\":\"0.0.9\",\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_sirq_pct\":%.1f,\"cpu_irq_pct\":%.1f,\"cpu_iowait_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[", ev_tot + 0, ev_crit + 0, ev_new + 0, ev_new_crit + 0, metric, sys_cpu_used, sys_cpu_free, sys_sirq_pct, sys_irq_pct, sys_iow_pct, cpu_temp, mtot / 1024.0, mused / 1024.0, mavail / 1024.0, stot / 1024.0, sused / 1024.0, upsec
     first = 1
     for (key in app_cnt) {
         split(key, k, "|")
