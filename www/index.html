@@ -197,7 +197,7 @@
     .card { padding: 13px 15px; min-height: 126px; border-radius: 11px; }
     .card .label { font-size: 12.5px; min-height: 20px; }
     .pill { font-size: 12.5px; padding: 2px 8px; }
-    .card .val { font-size: 23px; margin-top: 3px; }
+    .card .val { font-size: 22px; margin-top: 3px; white-space: nowrap; }
     .card .sub { font-size: 13px; margin-top: 3px; }
     .card-foot { padding-top: 9px; }
     .card-bar { height: 5px; }
@@ -1439,7 +1439,7 @@ function render(d) {
   const forkCpu1 = Math.max(0, Math.round((cpuUsed1 - procCpu1 - irqTot1) * 10) / 10);
 
   const totCpuEl = document.getElementById('tot-cpu');
-  totCpuEl.textContent = cpuUsed1.toFixed(1) + '%';
+  totCpuEl.textContent = cpuUsed1.toFixed(1) + '% / ' + cpuFree1.toFixed(1) + '%';
   totCpuEl.title = `Занято: ${cpuUsed1.toFixed(1)}% • Свободно: ${cpuFree1.toFixed(1)}% (sirq ${sirq.toFixed(1)}%, irq ${irq.toFixed(1)}%, fork/exec ${forkCpu1.toFixed(1)}%, io ${iow.toFixed(1)}%)`;
   document.getElementById('sub-cpu').textContent =
     'Ent ' + entCpu1.toFixed(1) + '% • OS ' + osCpu1.toFixed(1) + '%';
@@ -1472,8 +1472,8 @@ function render(d) {
   const osMemRnd = Math.round(osMemMb);
   const kernMemRnd = memUsedRnd - entMemRnd - osMemRnd;
   const memUsedEl = document.getElementById('mem-used');
-  memUsedEl.textContent = memUsedRnd + ' / ' + memTotalRnd + ' МБ';
-  memUsedEl.title = `Занято: ${memUsedRnd} МБ (${usedPct.toFixed(1)}%) • Свободно: ${memAvailRnd} МБ`;
+  memUsedEl.textContent = memUsedRnd + ' / ' + memAvailRnd + ' МБ';
+  memUsedEl.title = `Занято: ${memUsedRnd} МБ (${usedPct.toFixed(1)}%) • Свободно: ${memAvailRnd} МБ • Всего: ${memTotalRnd} МБ`;
   const memSubEl = document.getElementById('mem-sub');
   const slab = Number(d.mem_slab_mb || 0);
   const sunrec = Number(d.mem_sunrec_mb || 0);
