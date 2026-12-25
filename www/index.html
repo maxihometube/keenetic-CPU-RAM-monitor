@@ -63,6 +63,7 @@
   .pill.warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
   .pill.bad { background: rgba(239, 68, 68, 0.18); color: #f87171; }
   .pill.mute { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
+  #procs-dz { cursor: help; }
   .card .val { font-size: 18px; font-weight: 700; margin-top: 2px; color: #38bdf8; font-variant-numeric: tabular-nums; letter-spacing: -0.2px; }
   .card .val.ok { color: #34d399; }
   .card .sub { font-size: 11px; color: #94a3b8; margin-top: 2px; line-height: 1.3; font-variant-numeric: tabular-nums; }
@@ -672,6 +673,8 @@ let expOpen = localStorage.getItem('etop_exp_open') === '1';
 
 let lastData = null;
 let lastUpdateStr = '';
+let dSince = 0;
+let dHits = 0;
 let currentList = [];
 let timer = null;
 let inFlight = false;
@@ -1509,22 +1512,43 @@ function render(d) {
   const zCnt = Number(d.total.procs_z || 0);
   document.getElementById('tot-procs').textContent = procsCnt + ' (Ent: ' + d.entware.procs + ')';
   document.getElementById('uptime-sub').textContent = 'Аптайм: ' + fmtUptime(d.uptime_sec || 0);
+  const dDurSec = (dCnt > 0 && dSince) ? Math.floor((Date.now() - dSince) / 1000) : 0;
+  const dBad = (dCnt >= 3) || (dCnt > 0 && dHits >= 2 && dDurSec >= 15);
   const dzPill = document.getElementById('procs-dz');
   if (dCnt > 0 || zCnt > 0) {
     const dzParts = [];
-    if (dCnt > 0) dzParts.push('D: ' + dCnt);
-    if (zCnt > 0) dzParts.push('Z: ' + zCnt);
+    const tipParts = [];
+    if (dCnt > 0) {
+      dzParts.push('D: ' + dCnt);
+      if (dBad) {
+        tipParts.push(
+          `Состояние D (${dCnt}): длительное или массовое ожидание I/O` +
+          (dDurSec > 0 ? ` (~${dDurSec} с подряд)` : '') +
+          `. Возможны задержки или сбой USB-накопителя — проверьте журнал событий и dmesg.`
+        );
+      } else {
+        tipParts.push(
+          `Состояние D (${dCnt}): ожидание ввода-вывода (USB/диск). Кратковременное появление 1–2 процессов — норма при записи на накопитель` +
+          (dDurSec >= 3 ? ` (идёт ~${dDurSec} с, критично от 15 с или D ≥ 3).` : ' (критично при удержании от 15 с или D ≥ 3).')
+        );
+      }
+    }
+    if (zCnt > 0) {
+      dzParts.push('Z: ' + zCnt);
+      tipParts.push(`Состояние Z (${zCnt}): зомби-процессы, ожидающие освобождения родителем.`);
+    }
     dzPill.style.display = 'inline-block';
     dzPill.textContent = dzParts.join(' • ');
-    dzPill.className = 'pill ' + (dCnt > 0 ? 'bad' : 'warn');
-    dzPill.title = `Зависших в I/O (D): ${dCnt}, зомби-процессов (Z): ${zCnt}`;
+    dzPill.className = 'pill ' + (dBad ? 'bad' : 'warn');
+    dzPill.title = tipParts.join(' ');
   } else {
     dzPill.style.display = 'none';
+    dzPill.title = '';
   }
   const barProcs = document.getElementById('bar-procs');
   const procsPct = Math.min(100, (procsCnt / 350) * 100);
   barProcs.style.width = procsPct.toFixed(1) + '%';
-  barProcs.className = (dCnt > 0 || procsCnt >= 320) ? 'bad' : (zCnt > 0 || procsCnt >= 220) ? 'warn' : '';
+  barProcs.className = (dBad || procsCnt >= 320) ? 'bad' : (dCnt > 0 || zCnt > 0 || procsCnt >= 220) ? 'warn' : '';
   document.getElementById('bar-procs-wrap').title = `Активных процессов: ${procsCnt} (норма до 220)` +
     (dCnt > 0 || zCnt > 0 ? ` • D: ${dCnt}, Z: ${zCnt}` : '');
 
@@ -1703,6 +1727,14 @@ async function poll(forceExp) {
       if (data.swap_total_mb > 0) pushHist(hist.swap, data.swap_used_mb || 0);
       if (data.cpu_temp_c != null && !isNaN(data.cpu_temp_c)) pushHist(hist.temp, data.cpu_temp_c);
       try { sessionStorage.setItem('etop_hist', JSON.stringify(hist)); } catch (e) {}
+      const pollDCnt = Number((data.total && data.total.procs_d) || 0);
+      if (pollDCnt > 0) {
+        if (!dSince) dSince = Date.now();
+        dHits++;
+      } else {
+        dSince = 0;
+        dHits = 0;
+      }
       render(data);
     } else {
       document.getElementById('status').textContent = 'HTTP ошибка: ' + r.status;
