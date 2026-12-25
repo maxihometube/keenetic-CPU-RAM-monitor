@@ -63,7 +63,8 @@
   .pill.warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
   .pill.bad { background: rgba(239, 68, 68, 0.18); color: #f87171; }
   .pill.mute { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
-  #procs-dz { cursor: help; }
+  #procs-dz, #exp-pill { cursor: help; }
+  .exp-title-mob { display: none; }
   .card .val { font-size: 18px; font-weight: 700; margin-top: 2px; color: #38bdf8; font-variant-numeric: tabular-nums; letter-spacing: -0.2px; }
   .card .val.ok { color: #34d399; }
   .card .sub { font-size: 11px; color: #94a3b8; margin-top: 2px; line-height: 1.3; font-variant-numeric: tabular-nums; }
@@ -274,6 +275,8 @@
     .spark-ph { height: 26px; font-size: 10px; }
     .exp-box { margin-bottom: 6px; border-radius: 9px; }
     .exp-box summary { padding: 7px 10px; font-size: 12.5px; }
+    .exp-title-full { display: none; }
+    .exp-title-mob { display: inline; }
     .exp-toggle { font-size: 11.5px; }
     .pill { font-size: 10px; padding: 1px 5px; }
     .exp-grid { grid-template-columns: 1fr; gap: 6px; padding: 7px; }
@@ -396,7 +399,11 @@
 
   <details class="exp-box" id="exp-box">
     <summary>
-      <span>Экспериментальные метрики</span>
+      <span class="ev-hdr-left">
+        <span class="exp-title-full">Экспериментальные метрики</span>
+        <span class="exp-title-mob">Доп. метрики</span>
+        <span class="pill" id="exp-pill" style="display:none">Норма</span>
+      </span>
       <span class="exp-toggle">
         <span id="exp-tag">Раскрыть</span>
         <svg class="exp-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
@@ -1295,6 +1302,31 @@ async function installSmartmontools() {
   }
 }
 
+function updateExpBadge(st, why, isLive) {
+  const el = document.getElementById('exp-pill');
+  if (!el) return;
+  if (!st || st === 'none') {
+    el.style.display = 'none';
+    el.title = '';
+    return;
+  }
+  el.style.display = 'inline-block';
+  const srcNote = isLive ? 'живые данные' : 'фоновый контроль';
+  if (st === 'bad') {
+    el.textContent = 'Проблема';
+    el.className = 'pill bad';
+    el.title = (why ? `Обнаружена проблема: ${why}` : 'Обнаружена проблема в доп. метриках') + ` (${srcNote}). Раскройте для подробностей.`;
+  } else if (st === 'warn') {
+    el.textContent = 'Внимание';
+    el.className = 'pill warn';
+    el.title = (why ? `Повышенные показатели: ${why}` : 'Повышенные показатели в доп. метриках') + ` (${srcNote}). Раскройте для подробностей.`;
+  } else {
+    el.textContent = 'Норма';
+    el.className = 'pill';
+    el.title = `Все дополнительные метрики в норме (${srcNote}).`;
+  }
+}
+
 function renderExp(e) {
   if (!e) return;
 
@@ -1416,6 +1448,25 @@ function renderExp(e) {
   if (oom > 0 || optPct >= 90 || tmpPct >= 85) setPill('ex-ovf-st', 'Внимание', 'bad');
   else if (optPct >= 80 || tmpPct >= 70) setPill('ex-ovf-st', 'Мало места', 'warn');
   else setPill('ex-ovf-st', 'Норма', '');
+
+  // Сводный статус панели по живым данным всех 6 метрик
+  const checks = [
+    ['ex-wifi-st', 'Wi-Fi'],
+    ['ex-la-st', 'Load Avg'],
+    ['ex-ct-st', 'NAT'],
+    ['ex-usb-st', 'USB °C'],
+    ['ex-io-st', 'USB I/O'],
+    ['ex-ovf-st', 'Диск/RAM']
+  ];
+  let worst = 'ok';
+  const badItems = [], warnItems = [];
+  for (const [cid, cname] of checks) {
+    const pel = document.getElementById(cid);
+    if (!pel) continue;
+    if (pel.classList.contains('bad')) { worst = 'bad'; badItems.push(cname); }
+    else if (pel.classList.contains('warn')) { if (worst === 'ok') worst = 'warn'; warnItems.push(cname); }
+  }
+  updateExpBadge(worst, (worst === 'bad' ? badItems : warnItems).join(', '), true);
 }
 
 function render(d) {
@@ -1567,6 +1618,7 @@ function render(d) {
   }
 
   if (d.exp) renderExp(d.exp);
+  else if (d.exp_st != null) updateExpBadge(d.exp_st, d.exp_why || '', false);
 
   const q = document.getElementById('search').value.trim().toLowerCase();
   const baseRows = d.apps.slice();

@@ -348,6 +348,46 @@ case "$EV_CRIT" in ''|*[!0-9]*) EV_CRIT=0 ;; esac
 case "$EV_NEW" in ''|*[!0-9]*) EV_NEW=0 ;; esac
 case "$EV_NEW_CRIT" in ''|*[!0-9]*) EV_NEW_CRIT=0 ;; esac
 
+# Статус «Экспериментальных метрик» из кэша фонового сторожа в RAM (0 форков, 0 нагрузки)
+EXP_ST="none"
+EXP_WHY=""
+MON_STATE="/tmp/.etop_mon_state"
+if [ -r "$MON_STATE" ]; then
+    MS_LA=0; MS_OPT_RO=0; MS_OPT_FULL=0; MS_TMP_FULL=0
+    MS_WIFI=0; MS_USB_T=0; MS_NAT=0; MS_OOM=0; MS_IOERR=0
+    while IFS='=' read -r mk mv; do
+        case "$mk" in
+            ST_LA)       MS_LA="$mv" ;;
+            ST_OPT_RO)   MS_OPT_RO="$mv" ;;
+            ST_OPT_FULL) MS_OPT_FULL="$mv" ;;
+            ST_TMP_FULL) MS_TMP_FULL="$mv" ;;
+            ST_WIFI)     MS_WIFI="$mv" ;;
+            ST_USB_T)    MS_USB_T="$mv" ;;
+            ST_NAT)      MS_NAT="$mv" ;;
+            PREV_OOM)    MS_OOM="$mv" ;;
+            PREV_IOERR)  MS_IOERR="$mv" ;;
+        esac
+    done < "$MON_STATE" 2>/dev/null
+    case "$MS_OOM" in ''|*[!0-9]*) MS_OOM=0 ;; esac
+    case "$MS_IOERR" in ''|*[!0-9]*) MS_IOERR=0 ;; esac
+    EXP_ST="ok"
+    [ "$MS_WIFI" = "1" ]     && { EXP_ST="bad"; EXP_WHY="${EXP_WHY:+${EXP_WHY}, }Wi-Fi"; }
+    [ "$MS_USB_T" = "1" ]    && { EXP_ST="bad"; EXP_WHY="${EXP_WHY:+${EXP_WHY}, }USB °C"; }
+    [ "$MS_OPT_RO" = "1" ]   && { EXP_ST="bad"; EXP_WHY="${EXP_WHY:+${EXP_WHY}, }USB RO"; }
+    [ "$MS_OPT_FULL" = "1" ] && { EXP_ST="bad"; EXP_WHY="${EXP_WHY:+${EXP_WHY}, }/opt"; }
+    [ "$MS_TMP_FULL" = "1" ] && { EXP_ST="bad"; EXP_WHY="${EXP_WHY:+${EXP_WHY}, }/tmp"; }
+    [ "$MS_OOM" -gt 0 ] 2>/dev/null   && { EXP_ST="bad"; EXP_WHY="${EXP_WHY:+${EXP_WHY}, }OOM"; }
+    [ "$MS_IOERR" -gt 0 ] 2>/dev/null && { EXP_ST="bad"; EXP_WHY="${EXP_WHY:+${EXP_WHY}, }USB I/O"; }
+    if [ "$MS_LA" = "1" ]; then
+        [ "$EXP_ST" = "ok" ] && EXP_ST="warn"
+        EXP_WHY="${EXP_WHY:+${EXP_WHY}, }Load Avg"
+    fi
+    if [ "$MS_NAT" = "1" ]; then
+        [ "$EXP_ST" = "ok" ] && EXP_ST="warn"
+        EXP_WHY="${EXP_WHY:+${EXP_WHY}, }NAT"
+    fi
+fi
+
 # Один проход по /proc: CPU (живые + короткоживущие дочерние + новые процессы), ОЗУ и /proc/meminfo
 printf '%s\n' /proc/[0-9]* | awk \
     -v self="$$" \
@@ -356,6 +396,8 @@ printf '%s\n' /proc/[0-9]* | awk \
     -v ev_crit="$EV_CRIT" \
     -v ev_new="$EV_NEW" \
     -v ev_new_crit="$EV_NEW_CRIT" \
+    -v exp_st="$EXP_ST" \
+    -v exp_why="$EXP_WHY" \
     -v page_kb="$PAGE_KB" \
     -v has_rollup="$HAS_ROLLUP" \
     -v has_smaps="$HAS_SMAPS" \
@@ -687,8 +729,9 @@ END {
     tot_mem = 0; tot_cnt = 0
     ent_cpu = 0; ent_mem = 0; ent_cnt = 0
     metric = used_pss ? "PSS" : "~PSS"
-    printf "{\"ui_ver\":\"0.0.13\",\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_sirq_pct\":%.1f,\"cpu_irq_pct\":%.1f,\"cpu_iowait_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"mem_slab_mb\":%.1f,\"mem_sunrec_mb\":%.1f,\"mem_shmem_mb\":%.1f,\"mem_pt_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[",
-        ev_tot + 0, ev_crit + 0, ev_new + 0, ev_new_crit + 0, metric,
+    if (exp_st == "ok" && sys_iow_pct >= 15.0) { exp_st = "warn"; exp_why = "I/O Wait" }
+    printf "{\"ui_ver\":\"0.0.13\",\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"exp_st\":\"%s\",\"exp_why\":\"%s\",\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_sirq_pct\":%.1f,\"cpu_irq_pct\":%.1f,\"cpu_iowait_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"mem_slab_mb\":%.1f,\"mem_sunrec_mb\":%.1f,\"mem_shmem_mb\":%.1f,\"mem_pt_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[",
+        ev_tot + 0, ev_crit + 0, ev_new + 0, ev_new_crit + 0, exp_st, exp_why, metric,
         sys_cpu_used, sys_cpu_free, sys_sirq_pct, sys_irq_pct, sys_iow_pct, cpu_temp,
         mtot / 1024.0, mused / 1024.0, mavail / 1024.0,
         mslab / 1024.0, msunrec / 1024.0, mshmem / 1024.0, (mpt + mkstack) / 1024.0,
