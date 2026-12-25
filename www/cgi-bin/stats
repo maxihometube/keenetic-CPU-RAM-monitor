@@ -687,7 +687,7 @@ END {
     tot_mem = 0; tot_cnt = 0
     ent_cpu = 0; ent_mem = 0; ent_cnt = 0
     metric = used_pss ? "PSS" : "~PSS"
-    printf "{\"ui_ver\":\"0.0.12\",\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_sirq_pct\":%.1f,\"cpu_irq_pct\":%.1f,\"cpu_iowait_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"mem_slab_mb\":%.1f,\"mem_sunrec_mb\":%.1f,\"mem_shmem_mb\":%.1f,\"mem_pt_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[",
+    printf "{\"ui_ver\":\"0.0.13\",\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_sirq_pct\":%.1f,\"cpu_irq_pct\":%.1f,\"cpu_iowait_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"mem_slab_mb\":%.1f,\"mem_sunrec_mb\":%.1f,\"mem_shmem_mb\":%.1f,\"mem_pt_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[",
         ev_tot + 0, ev_crit + 0, ev_new + 0, ev_new_crit + 0, metric,
         sys_cpu_used, sys_cpu_free, sys_sirq_pct, sys_irq_pct, sys_iow_pct, cpu_temp,
         mtot / 1024.0, mused / 1024.0, mavail / 1024.0,

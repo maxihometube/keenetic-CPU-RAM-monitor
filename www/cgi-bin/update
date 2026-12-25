@@ -184,7 +184,7 @@ fi
 rm -f /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp /tmp/.etop_pkg_map /tmp/entware_pkg_map /tmp/.etop_ev_cnt
 
 NEW_VER=$(get_ver "${WWW_DIR}/index.html")
-printf '{"ok":true,"version":"%s","restarting":true,"message":"Обновлено с GitHub, перезапуск сервиса..."}\n' "${NEW_VER:-0.0.12}"
+printf '{"ok":true,"version":"%s","restarting":true,"message":"Обновлено с GitHub, перезапуск сервиса..."}\n' "${NEW_VER:-0.0.13}"
 
 # Безопасный отложенный перезапуск веб-сервера в отдельной сессии (без удержания stdout CGI)
 if [ -x "$INIT_FILE" ]; then
