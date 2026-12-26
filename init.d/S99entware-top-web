@@ -440,9 +440,11 @@ EOF_DM
         log_event "ok" "tmp_full" "${tmp_pct}%" "раздел /tmp очистился"
       fi
 
-      # 6c. Зависшие процессы в D-state (с перепроверкой через 3с)
-      d_res=$(printf '%s\n' /proc/[0-9]* | awk '
+      # 6c. Зависшие процессы в D-state: фиксируем только реальное зависание
+      # одного и того же PID (совпадают starttime и utime+stime) в течение >= 20с (2 проверки по 10с)
+      d_cand=$(printf '%s\n' /proc/[0-9]* | awk '
       {
+        pid = $0; sub(/^\/proc\//, "", pid)
         f = $0 "/stat"
         if ((getline s < f) > 0) {
           close(f)
@@ -450,33 +452,45 @@ EOF_DM
           nm = s; sub(/\)[^)]*$/, "", nm)
           sub(/^.*\) /, "", s)
           split(s, a, " ")
-          if (a[1] == "D") { c++; if (p == "") p = nm }
+          if (a[1] == "D") {
+            gsub(/\|/, "_", nm)
+            print pid "|" a[20] "|" (a[12] + a[13]) "|" nm
+          }
         } else close(f)
-      }
-      END { print c+0 "|" p }')
-      d_c=${d_res%%|*}
-      d_p=${d_res#*|}
-      if [ "$d_c" -gt 0 ] 2>/dev/null; then
-        sleep 3
-        d_res2=$(printf '%s\n' /proc/[0-9]* | awk '
-        {
-          f = $0 "/stat"
-          if ((getline s < f) > 0) {
-            close(f)
-            sub(/^[^(]*\(/, "", s)
-            nm = s; sub(/\)[^)]*$/, "", nm)
-            sub(/^.*\) /, "", s)
-            split(s, a, " ")
-            if (a[1] == "D") { c++; if (p == "") p = nm }
-          } else close(f)
-        }
+      }')
+      if [ -n "$d_cand" ]; then
+        for _dstep in 1 2; do
+          [ -z "$d_cand" ] && break
+          sleep 10 &
+          SLEEP_PID=$!
+          wait "$SLEEP_PID" 2>/dev/null
+          SLEEP_PID=""
+          d_cand=$(printf '%s\n' "$d_cand" | awk -F'|' '
+          NF >= 4 {
+            f = "/proc/" $1 "/stat"
+            if ((getline s < f) > 0) {
+              close(f)
+              sub(/^.*\) /, "", s)
+              split(s, a, " ")
+              if (a[1] == "D" && a[20] == $2 && (a[12] + a[13]) == ($3 + 0)) {
+                print $0
+              }
+            } else close(f)
+          }')
+        done
+      fi
+      d_c=0
+      d_p=""
+      if [ -n "$d_cand" ]; then
+        d_res=$(printf '%s\n' "$d_cand" | awk -F'|' '
+        NF >= 4 { c++; if (p == "") p = $4 " (PID " $1 ")" }
         END { print c+0 "|" p }')
-        d_c=${d_res2%%|*}
-        d_p=${d_res2#*|}
+        d_c=${d_res%%|*}
+        d_p=${d_res#*|}
       fi
       if [ "$d_c" -gt 0 ] 2>/dev/null && [ "$ST_PROCD" = "0" ]; then
         ST_PROCD=1; state_dirty=1
-        log_event "crit" "proc_d" "${d_c} проц." "завис в I/O: ${d_p}"
+        log_event "crit" "proc_d" "${d_c} проц." "завис в I/O >= 20с: ${d_p}"
       elif [ "$d_c" = "0" ] && [ "$ST_PROCD" = "1" ]; then
         ST_PROCD=0; state_dirty=1
         log_event "ok" "proc_d" "0 проц." "зависшие процессы I/O отвисли"
