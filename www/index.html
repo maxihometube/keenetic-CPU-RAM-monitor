@@ -171,6 +171,8 @@
   .cpu-sub { font-size: 10px; color: #38bdf8; margin-top: 2px; line-height: 1.15; white-space: nowrap; }
   .cpu-sub.warn { color: #fbbf24; }
 
+  .kbd-bar { display: none; margin-top: 10px; text-align: center; font-size: 12px; color: #64748b; user-select: none; }
+  .kbd-bar kbd { display: inline-block; padding: 1px 5px; margin: 0 2px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #94a3b8; background: #162033; border: 1px solid #293852; border-radius: 4px; }
   .modal-bg { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.74); z-index: 100; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(2px); }
   .modal-bg.open { display: flex; }
   .modal { background: #162033; border: 1px solid #293852; border-radius: 12px; max-width: 440px; width: 100%; padding: 18px; box-shadow: 0 20px 40px rgba(0,0,0,0.5); }
@@ -249,6 +251,7 @@
     .modal-desc { font-size: 14.5px; }
     .modal-stats { font-size: 13px; }
     .modal-stats b { font-size: 15px; }
+    .kbd-bar { display: block; }
   }
 
   @media (max-width: 960px) {
@@ -307,13 +310,13 @@
     <h1>Keenetic Monitor <span class="ver">v0.0.13</span><a class="gh-link" href="https://github.com/maxihometube/keenetic-CPU-RAM-monitor" target="_blank" rel="noopener noreferrer" title="Страница проекта на GitHub" aria-label="Страница проекта на GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a></h1>
     <div class="hdr-right">
       <div class="meta" id="status">Загрузка...</div>
-      <button class="btn-icon" id="btn-refresh" onclick="manualRefresh()" title="Обновить данные сейчас" aria-label="Обновить данные сейчас">
+      <button class="btn-icon" id="btn-refresh" onclick="manualRefresh()" title="Обновить данные сейчас (R)" aria-label="Обновить данные сейчас">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
           <polyline points="21 3 21 9 15 9"/>
         </svg>
       </button>
-      <button class="btn-icon" id="btn-pause" onclick="togglePause()" title="Поставить автообновление на паузу" aria-label="Поставить автообновление на паузу" aria-pressed="false">
+      <button class="btn-icon" id="btn-pause" onclick="togglePause()" title="Поставить автообновление на паузу (Пробел)" aria-label="Поставить автообновление на паузу" aria-pressed="false">
         <svg class="ico-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <rect x="6" y="4" width="4" height="16" rx="1"/>
           <rect x="14" y="4" width="4" height="16" rx="1"/>
@@ -532,7 +535,7 @@
       <button class="tab" data-src="entware" onclick="setFilter('entware')">Entware</button>
       <button class="tab" data-src="system" onclick="setFilter('system')">KeeneticOS</button>
     </div>
-    <input class="search" type="text" id="search" placeholder="Поиск процесса или пакета..." oninput="if(lastData) render(lastData)">
+    <input class="search" type="text" id="search" placeholder="Поиск процесса или пакета..." title="Быстрый поиск (клавиша / · Esc — очистить)" oninput="if(lastData) render(lastData)">
   </div>
 
   <div class="table-wrap">
@@ -550,6 +553,9 @@
       <tbody id="rows"></tbody>
       <tfoot id="rows-foot"></tfoot>
     </table>
+  </div>
+  <div class="kbd-bar" aria-hidden="true">
+    Клавиши: <kbd>Пробел</kbd> пауза · <kbd>R</kbd> обновить · <kbd>/</kbd> поиск · <kbd>1</kbd>–<kbd>3</kbd> вкладки · <kbd>E</kbd> метрики · <kbd>L</kbd> журнал · <kbd>Esc</kbd> закрыть
   </div>
 </div>
 
@@ -1083,7 +1089,7 @@ function updateUIState() {
   if (pbtn) {
     pbtn.classList.toggle('paused', isPaused);
     pbtn.setAttribute('aria-pressed', isPaused ? 'true' : 'false');
-    const lbl = isPaused ? 'Возобновить автообновление' : 'Поставить автообновление на паузу';
+    const lbl = isPaused ? 'Возобновить автообновление (Пробел)' : 'Поставить автообновление на паузу (Пробел)';
     pbtn.title = lbl;
     pbtn.setAttribute('aria-label', lbl);
   }
@@ -1186,7 +1192,53 @@ function closeModal() {
   document.getElementById('modal-bg').classList.remove('open');
 }
 
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+document.addEventListener('keydown', e => {
+  const modalOpen = document.getElementById('modal-bg').classList.contains('open');
+  const active = document.activeElement;
+  const searchEl = document.getElementById('search');
+  const inInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT' || active.isContentEditable);
+
+  if (e.key === 'Escape') {
+    if (modalOpen) { closeModal(); return; }
+    if (active === searchEl) {
+      if (searchEl.value) { searchEl.value = ''; if (lastData) render(lastData); }
+      else searchEl.blur();
+      return;
+    }
+    if (searchEl && searchEl.value) {
+      searchEl.value = '';
+      if (lastData) render(lastData);
+    }
+    return;
+  }
+
+  if (modalOpen || inInput || e.ctrlKey || e.metaKey || e.altKey) return;
+
+  if (e.code === 'Space') {
+    e.preventDefault();
+    togglePause();
+  } else if (e.code === 'KeyR') {
+    e.preventDefault();
+    manualRefresh();
+  } else if (e.key === '/' || (e.code === 'Slash' && !e.shiftKey)) {
+    e.preventDefault();
+    if (searchEl) { searchEl.focus(); searchEl.select(); }
+  } else if (e.code === 'Digit1') {
+    setFilter('all');
+  } else if (e.code === 'Digit2') {
+    setFilter('entware');
+  } else if (e.code === 'Digit3') {
+    setFilter('system');
+  } else if (e.code === 'KeyE') {
+    e.preventDefault();
+    const eb = document.getElementById('exp-box');
+    if (eb) eb.open = !eb.open;
+  } else if (e.code === 'KeyL') {
+    e.preventDefault();
+    const lb = document.getElementById('ev-box');
+    if (lb) lb.open = !lb.open;
+  }
+});
 
 function hideUpdBar() {
   const bar = document.getElementById('upd-bar');
