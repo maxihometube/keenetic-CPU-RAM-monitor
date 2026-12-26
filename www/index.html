@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
-<title>Keenetic Monitor v0.0.13</title>
+<title>Keenetic Monitor v0.0.14</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M8 36h10l6-16 8 28 7-18 5 6h12' fill='none' stroke='%2334d399' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='52' cy='16' r='5' fill='%2338bdf8'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; }
@@ -173,6 +173,34 @@
 
   .kbd-bar { display: none; margin-top: 10px; text-align: center; font-size: 12px; color: #64748b; user-select: none; }
   .kbd-bar kbd { display: inline-block; padding: 1px 5px; margin: 0 2px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #94a3b8; background: #162033; border: 1px solid #293852; border-radius: 4px; }
+  .ev-hdr-right { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .btn-gear { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: 6px; background: #0f172a; border: 1px solid #23314a; color: #94a3b8; cursor: pointer; transition: color .15s, border-color .15s, background .15s; flex-shrink: 0; }
+  .btn-gear:hover { color: #f8fafc; border-color: #38bdf8; background: #1e2d45; }
+  .btn-gear.active { color: #34d399; border-color: #166534; background: #052e16; }
+  .btn-gear.active:hover { color: #6ee7b7; border-color: #34d399; }
+  .btn-gear svg { width: 13px; height: 13px; display: block; }
+  .tg-form { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+  .tg-check { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #f8fafc; cursor: pointer; user-select: none; padding: 8px 10px; background: #0f172a; border: 1px solid #23314a; border-radius: 8px; }
+  .tg-check input { width: 15px; height: 15px; accent-color: #34d399; cursor: pointer; margin: 0; }
+  .tg-field { display: flex; flex-direction: column; gap: 4px; }
+  .tg-field label { font-size: 11.5px; font-weight: 600; color: #94a3b8; }
+  .tg-field input, .tg-field select { width: 100%; background: #0f172a; color: #e2e8f0; border: 1px solid #293852; border-radius: 7px; padding: 7px 10px; font-size: 13px; outline: none; font-family: inherit; }
+  .tg-field input:focus, .tg-field select:focus { border-color: #38bdf8; }
+  .tg-hint { font-size: 11px; color: #64748b; line-height: 1.35; }
+  .tg-adv { border: 1px solid #23314a; border-radius: 8px; background: #0f172a; padding: 7px 10px; }
+  .tg-adv summary { font-size: 12px; font-weight: 600; color: #94a3b8; cursor: pointer; user-select: none; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  .tg-adv summary::-webkit-details-marker { display: none; }
+  .tg-adv summary::after { content: '▾'; font-size: 11px; color: #64748b; }
+  .tg-adv[open] summary::after { content: '▴'; }
+  .tg-adv-body { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #1e293b; }
+  .tg-msg { font-size: 12px; min-height: 16px; line-height: 1.4; }
+  .tg-msg.ok { color: #34d399; }
+  .tg-msg.err { color: #f87171; }
+  .tg-msg.info { color: #38bdf8; }
+  .tg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+  .btn-primary { background: #0284c7; color: #f8fafc; border: 1px solid #0369a1; border-radius: 7px; padding: 7px 14px; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .15s; }
+  .btn-primary:hover { background: #0369a1; }
+  .btn-primary:disabled { opacity: 0.55; cursor: default; }
   .modal-bg { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.74); z-index: 100; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(2px); }
   .modal-bg.open { display: flex; }
   .modal { background: #162033; border: 1px solid #293852; border-radius: 12px; max-width: 440px; width: 100%; padding: 18px; box-shadow: 0 20px 40px rgba(0,0,0,0.5); }
@@ -307,7 +335,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Keenetic Monitor <span class="ver">v0.0.13</span><a class="gh-link" href="https://github.com/maxihometube/keenetic-CPU-RAM-monitor" target="_blank" rel="noopener noreferrer" title="Страница проекта на GitHub" aria-label="Страница проекта на GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a></h1>
+    <h1>Keenetic Monitor <span class="ver">v0.0.14</span><a class="gh-link" href="https://github.com/maxihometube/keenetic-CPU-RAM-monitor" target="_blank" rel="noopener noreferrer" title="Страница проекта на GitHub" aria-label="Страница проекта на GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a></h1>
     <div class="hdr-right">
       <div class="meta" id="status">Загрузка...</div>
       <button class="btn-icon" id="btn-refresh" onclick="manualRefresh()" title="Обновить данные сейчас (R)" aria-label="Обновить данные сейчас">
@@ -486,9 +514,14 @@
         <span>Журнал событий</span>
         <span class="pill" id="ev-pill">Ошибок нет</span>
       </span>
-      <span class="exp-toggle">
-        <span id="ev-tag">Раскрыть</span>
-        <svg class="exp-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      <span class="ev-hdr-right">
+        <button type="button" class="btn-gear" id="btn-tg-cfg" onclick="event.preventDefault();event.stopPropagation();openTgModal();" title="Настройки уведомлений Telegram" aria-label="Настройки уведомлений Telegram">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <span class="exp-toggle">
+          <span id="ev-tag">Раскрыть</span>
+          <svg class="exp-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </span>
       </span>
     </summary>
     <div class="ev-body">
@@ -576,9 +609,62 @@
     </div>
   </div>
 </div>
+<div class="modal-bg" id="tg-modal-bg" onclick="if(event.target===this) closeTgModal()">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div class="modal-title">Уведомления Telegram</div>
+      <button class="modal-close" onclick="closeTgModal()">&times;</button>
+    </div>
+    <form class="tg-form" id="tg-form" onsubmit="event.preventDefault(); saveTgConfig();">
+      <label class="tg-check">
+        <input type="checkbox" id="tg-enabled">
+        <span>Отправлять уведомления в Telegram</span>
+      </label>
+      <div class="tg-field">
+        <label for="tg-name">Имя роутера</label>
+        <input id="tg-name" type="text" placeholder="Keenetic Hopper" maxlength="60" autocomplete="off">
+      </div>
+      <div class="tg-field">
+        <label for="tg-token">Bot Token</label>
+        <input id="tg-token" type="password" placeholder="123456:ABC-DEF..." autocomplete="new-password">
+        <div class="tg-hint" id="tg-token-hint">Получите у @BotFather. Хранится в /opt/etc/entware-top-tg.conf (права 600).</div>
+      </div>
+      <div class="tg-field">
+        <label for="tg-chat">Chat ID</label>
+        <input id="tg-chat" type="text" placeholder="123456789 или -100..." autocomplete="off">
+      </div>
+      <div class="tg-field">
+        <label for="tg-level">Какие события отправлять</label>
+        <select id="tg-level">
+          <option value="crit">Только критичные и восстановление</option>
+          <option value="all">Все (критичные, предупреждения, ребут)</option>
+        </select>
+      </div>
+      <details class="tg-adv" id="tg-adv">
+        <summary>Свой API URL или прокси (опционально)</summary>
+        <div class="tg-adv-body">
+          <div class="tg-field">
+            <label for="tg-api">API URL (по умолчанию https://api.telegram.org)</label>
+            <input id="tg-api" type="text" placeholder="https://my-worker.workers.dev" autocomplete="off">
+          </div>
+          <div class="tg-field">
+            <label for="tg-proxy">Прокси для curl</label>
+            <input id="tg-proxy" type="text" placeholder="socks5h://127.0.0.1:1080 или http://..." autocomplete="off">
+          </div>
+        </div>
+      </details>
+      <div class="tg-msg" id="tg-msg"></div>
+      <div class="tg-actions">
+        <button type="button" class="btn-ghost" id="btn-tg-test" onclick="testTgConfig()">Отправить тест</button>
+        <button type="submit" class="btn-primary" id="btn-tg-save">Сохранить</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 
 <script>
-const UI_VER = '0.0.13';
+const UI_VER = '0.0.14';
 function reloadIfStale(serverVer) {
   if (!serverVer || serverVer === UI_VER) return false;
   try {
@@ -1191,14 +1277,135 @@ function openModal(idx) {
 function closeModal() {
   document.getElementById('modal-bg').classList.remove('open');
 }
+function updateTgGear(on) {
+  const b = document.getElementById('btn-tg-cfg');
+  if (!b) return;
+  b.classList.toggle('active', !!on);
+  b.title = on ? 'Уведомления Telegram включены (настроить)' : 'Настройки уведомлений Telegram';
+}
+
+function setTgMsg(txt, cls) {
+  const el = document.getElementById('tg-msg');
+  if (!el) return;
+  el.textContent = txt || '';
+  el.className = 'tg-msg' + (cls ? ' ' + cls : '');
+}
+
+async function openTgModal() {
+  document.getElementById('tg-modal-bg').classList.add('open');
+  setTgMsg('Загрузка настроек...', 'info');
+  document.getElementById('tg-token').value = '';
+  try {
+    const r = await fetch('/cgi-bin/update?action=tg_get&t=' + Date.now(), { cache: 'no-store' });
+    const j = await r.json();
+    if (!j.ok) { setTgMsg(j.error || 'Ошибка загрузки', 'err'); return; }
+    document.getElementById('tg-enabled').checked = !!j.enabled;
+    document.getElementById('tg-name').value = j.name || 'Keenetic';
+    document.getElementById('tg-chat').value = j.chat_id || '';
+    document.getElementById('tg-level').value = j.level === 'all' ? 'all' : 'crit';
+    document.getElementById('tg-api').value = j.api_url || '';
+    document.getElementById('tg-proxy').value = j.proxy || '';
+    document.getElementById('tg-adv').open = !!(j.api_url || j.proxy);
+    const tokIn = document.getElementById('tg-token');
+    const tokHint = document.getElementById('tg-token-hint');
+    if (j.has_token) {
+      tokIn.placeholder = `Сохранён (${j.token_mask}) — оставьте пустым, чтобы не менять`;
+      tokHint.textContent = 'Токен уже сохранён на роутере (/opt/etc/entware-top-tg.conf, права 600). Введите новый только для замены.';
+    } else {
+      tokIn.placeholder = '123456:ABC-DEF...';
+      tokHint.textContent = 'Получите у @BotFather. Хранится в /opt/etc/entware-top-tg.conf (права 600).';
+    }
+    updateTgGear(!!j.enabled);
+    setTgMsg('', '');
+  } catch (e) {
+    setTgMsg('Не удалось загрузить настройки Telegram.', 'err');
+  }
+}
+
+function closeTgModal() {
+  document.getElementById('tg-modal-bg').classList.remove('open');
+}
+
+function buildTgBody() {
+  const clean = v => String(v || '').replace(/[\r\n]+/g, ' ').trim();
+  const lines = [
+    'enabled=' + (document.getElementById('tg-enabled').checked ? '1' : '0'),
+    'name=' + clean(document.getElementById('tg-name').value),
+    'token=' + clean(document.getElementById('tg-token').value),
+    'chat_id=' + clean(document.getElementById('tg-chat').value),
+    'level=' + clean(document.getElementById('tg-level').value),
+    'api_url=' + clean(document.getElementById('tg-api').value),
+    'proxy=' + clean(document.getElementById('tg-proxy').value)
+  ];
+  return lines.join('\n') + '\n';
+}
+
+async function saveTgConfig() {
+  const btn = document.getElementById('btn-tg-save');
+  btn.disabled = true;
+  setTgMsg('Сохранение...', 'info');
+  try {
+    const r = await fetch('/cgi-bin/update?action=tg_save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      body: buildTgBody()
+    });
+    const j = await r.json();
+    if (j.ok) {
+      document.getElementById('tg-token').value = '';
+      if (j.has_token) {
+        document.getElementById('tg-token').placeholder = `Сохранён (${j.token_mask}) — оставьте пустым, чтобы не менять`;
+      }
+      updateTgGear(!!j.enabled);
+      setTgMsg('Настройки сохранены.', 'ok');
+    } else {
+      setTgMsg(j.error || 'Не удалось сохранить настройки.', 'err');
+    }
+  } catch (e) {
+    setTgMsg('Ошибка соединения при сохранении.', 'err');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function testTgConfig() {
+  const btn = document.getElementById('btn-tg-test');
+  btn.disabled = true;
+  setTgMsg('Сохранение и отправка теста...', 'info');
+  try {
+    const rs = await fetch('/cgi-bin/update?action=tg_save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      body: buildTgBody()
+    });
+    const js = await rs.json();
+    if (!js.ok) {
+      setTgMsg(js.error || 'Не удалось сохранить настройки перед тестом.', 'err');
+      return;
+    }
+    document.getElementById('tg-token').value = '';
+    updateTgGear(!!js.enabled);
+    const rt = await fetch('/cgi-bin/update?action=tg_test', { method: 'POST' });
+    const jt = await rt.json();
+    if (jt.ok) setTgMsg(jt.message || 'Тестовое сообщение отправлено!', 'ok');
+    else setTgMsg('Ошибка Telegram: ' + (jt.error || 'проверьте токен, Chat ID и прокси'), 'err');
+  } catch (e) {
+    setTgMsg('Ошибка соединения при отправке теста.', 'err');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 
 document.addEventListener('keydown', e => {
+  const tgOpen = document.getElementById('tg-modal-bg').classList.contains('open');
   const modalOpen = document.getElementById('modal-bg').classList.contains('open');
   const active = document.activeElement;
   const searchEl = document.getElementById('search');
   const inInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT' || active.isContentEditable);
 
   if (e.key === 'Escape') {
+    if (tgOpen) { closeTgModal(); return; }
     if (modalOpen) { closeModal(); return; }
     if (active === searchEl) {
       if (searchEl.value) { searchEl.value = ''; if (lastData) render(lastData); }
@@ -1212,7 +1419,7 @@ document.addEventListener('keydown', e => {
     return;
   }
 
-  if (modalOpen || inInput || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (tgOpen || modalOpen || inInput || e.ctrlKey || e.metaKey || e.altKey) return;
 
   if (e.code === 'Space') {
     e.preventDefault();
@@ -1527,6 +1734,7 @@ function render(d) {
   d.entware = d.entware || { procs: 0, cpu: 0, mem_mb: 0 };
   d.apps = Array.isArray(d.apps) ? d.apps : [];
   if (d.ev_tot != null) updateEvBadge(Number(d.ev_tot || 0), Number(d.ev_crit || 0), d.ev_new != null ? Number(d.ev_new) : null, d.ev_new_crit != null ? Number(d.ev_new_crit) : null);
+  if (d.tg_on != null) updateTgGear(d.tg_on === 1);
   const metric = d.mem_metric || '~PSS';
   document.getElementById('th-mem').textContent = metric;
 

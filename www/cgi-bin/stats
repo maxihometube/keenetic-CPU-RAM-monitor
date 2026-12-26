@@ -388,6 +388,14 @@ if [ -r "$MON_STATE" ]; then
     fi
 fi
 
+# Статус Telegram-уведомлений (0 форков)
+TG_ON=0
+if [ -r /opt/etc/entware-top-tg.conf ]; then
+    while IFS='=' read -r tk tv; do
+        [ "$tk" = "TG_ENABLED" ] && [ "$tv" = "1" ] && TG_ON=1
+    done < /opt/etc/entware-top-tg.conf 2>/dev/null
+fi
+
 # Один проход по /proc: CPU (живые + короткоживущие дочерние + новые процессы), ОЗУ и /proc/meminfo
 printf '%s\n' /proc/[0-9]* | awk \
     -v self="$$" \
@@ -398,6 +406,7 @@ printf '%s\n' /proc/[0-9]* | awk \
     -v ev_new_crit="$EV_NEW_CRIT" \
     -v exp_st="$EXP_ST" \
     -v exp_why="$EXP_WHY" \
+    -v tg_on="$TG_ON" \
     -v page_kb="$PAGE_KB" \
     -v has_rollup="$HAS_ROLLUP" \
     -v has_smaps="$HAS_SMAPS" \
@@ -730,8 +739,8 @@ END {
     ent_cpu = 0; ent_mem = 0; ent_cnt = 0
     metric = used_pss ? "PSS" : "~PSS"
     if (exp_st == "ok" && sys_iow_pct >= 15.0) { exp_st = "warn"; exp_why = "I/O Wait" }
-    printf "{\"ui_ver\":\"0.0.13\",\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"exp_st\":\"%s\",\"exp_why\":\"%s\",\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_sirq_pct\":%.1f,\"cpu_irq_pct\":%.1f,\"cpu_iowait_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"mem_slab_mb\":%.1f,\"mem_sunrec_mb\":%.1f,\"mem_shmem_mb\":%.1f,\"mem_pt_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[",
-        ev_tot + 0, ev_crit + 0, ev_new + 0, ev_new_crit + 0, exp_st, exp_why, metric,
+    printf "{\"ui_ver\":\"0.0.14\",\"ev_tot\":%d,\"ev_crit\":%d,\"ev_new\":%d,\"ev_new_crit\":%d,\"exp_st\":\"%s\",\"exp_why\":\"%s\",\"tg_on\":%d,\"mem_metric\":\"%s\",\"cpu_used_pct\":%.1f,\"cpu_free_pct\":%.1f,\"cpu_sirq_pct\":%.1f,\"cpu_irq_pct\":%.1f,\"cpu_iowait_pct\":%.1f,\"cpu_temp_c\":%s,\"mem_total_mb\":%.1f,\"mem_used_mb\":%.1f,\"mem_avail_mb\":%.1f,\"mem_slab_mb\":%.1f,\"mem_sunrec_mb\":%.1f,\"mem_shmem_mb\":%.1f,\"mem_pt_mb\":%.1f,\"swap_total_mb\":%.1f,\"swap_used_mb\":%.1f,\"uptime_sec\":%d,\"apps\":[",
+        ev_tot + 0, ev_crit + 0, ev_new + 0, ev_new_crit + 0, exp_st, exp_why, tg_on + 0, metric,
         sys_cpu_used, sys_cpu_free, sys_sirq_pct, sys_irq_pct, sys_iow_pct, cpu_temp,
         mtot / 1024.0, mused / 1024.0, mavail / 1024.0,
         mslab / 1024.0, msunrec / 1024.0, mshmem / 1024.0, (mpt + mkstack) / 1024.0,

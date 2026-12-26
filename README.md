@@ -1,6 +1,6 @@
 # Keenetic CPU & RAM Monitor
 
-![Version](https://img.shields.io/badge/version-0.0.13-blue)
+![Version](https://img.shields.io/badge/version-0.0.14-blue)
 ![Platform](https://img.shields.io/badge/platform-Keenetic%20%2B%20Entware-informational)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -65,6 +65,10 @@ curl -fsSL https://raw.githubusercontent.com/maxihometube/keenetic-CPU-RAM-monit
 ```
 
 ## История изменений
+
+### v0.0.14
+- **Telegram-уведомления о событиях роутера (0 нагрузки в норме):** фоновый сторож `S99entware-top-web` отправляет алерты в Telegram через `curl` только в момент реального события (перегрев, OOM, Read-Only `/opt`, зависание в `D ≥ 20с`, восстановление и др.) без постоянно запущенных ботов.
+- **Кнопка-шестерёнка в «Журнале событий»:** аккуратная настройка прямо из веб-интерфейса (имя роутера, Bot Token с маскированием и правами `600` в `/opt/etc/entware-top-tg.conf`, Chat ID, фильтр уровня событий, опциональный кастомный API URL / Cloudflare Worker или прокси для `curl` и кнопка «Отправить тест»).
 
 ### v0.0.13
 - **Компактный интерфейс и горячие клавиши на ПК:** убраны длинные подписи `(Занято / Свободно)` и дублирующая строка `sirq / irq / fork/exec / io` из карточек CPU и ОЗУ, значения сохраняют формат `Занято / Свободно` (`%` и `МБ`), на ПК шрифты увеличены и добавлены горячие клавиши (`Пробел`, `R`, `/`, `1–3`, `E`, `L`, `Esc`, работают в RU/EN раскладках).

@@ -11,7 +11,51 @@ INIT_FILE="/opt/etc/init.d/S99entware-top-web"
 TMP="/tmp/.etop_upd_$$"
 TS=$(date +%s)
 
-trap 'rm -rf "$TMP" "/tmp/.etop_ev_cnt_$$"' EXIT
+trap 'rm -rf "$TMP" "/tmp/.etop_ev_cnt_$$" "${TG_CONF}_$$"' EXIT
+
+TG_CONF="/opt/etc/entware-top-tg.conf"
+
+json_esc() {
+    printf '%s' "$1" | awk 'BEGIN { ORS="" } { if (NR>1) printf " "; gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); gsub(/\r/, ""); gsub(/\t/, " "); printf "%s", $0 }'
+}
+
+read_tg_vars() {
+    TG_ENABLED=0
+    TG_NAME="Keenetic"
+    TG_TOKEN=""
+    TG_CHAT_ID=""
+    TG_API_URL=""
+    TG_PROXY=""
+    TG_LEVEL="crit"
+    if [ -r "$TG_CONF" ]; then
+        while IFS='=' read -r tk tv; do
+            case "$tk" in
+                TG_ENABLED) TG_ENABLED="$tv" ;;
+                TG_NAME)    [ -n "$tv" ] && TG_NAME="$tv" ;;
+                TG_TOKEN)   TG_TOKEN="$tv" ;;
+                TG_CHAT_ID) TG_CHAT_ID="$tv" ;;
+                TG_API_URL) TG_API_URL="$tv" ;;
+                TG_PROXY)   TG_PROXY="$tv" ;;
+                TG_LEVEL)   [ -n "$tv" ] && TG_LEVEL="$tv" ;;
+            esac
+        done < "$TG_CONF" 2>/dev/null
+    fi
+}
+
+print_tg_json() {
+    has_tok="false"
+    tok_mask=""
+    if [ -n "$TG_TOKEN" ]; then
+        has_tok="true"
+        tok_mask=$(printf '%s' "$TG_TOKEN" | awk '{ n=length($0); if (n>=8) print "••••" substr($0, n-3); else print "••••" }')
+    fi
+    en_bool="false"
+    [ "$TG_ENABLED" = "1" ] && en_bool="true"
+    printf '{"ok":true,"enabled":%s,"name":"%s","has_token":%s,"token_mask":"%s","chat_id":"%s","api_url":"%s","proxy":"%s","level":"%s"}\n' \
+        "$en_bool" "$(json_esc "$TG_NAME")" "$has_tok" "$(json_esc "$tok_mask")" \
+        "$(json_esc "$TG_CHAT_ID")" "$(json_esc "$TG_API_URL")" "$(json_esc "$TG_PROXY")" "$(json_esc "$TG_LEVEL")"
+}
+
 
 # Спец-действия из веб-интерфейса (только POST)
 case "$QUERY_STRING" in
@@ -75,6 +119,118 @@ EOF_ACK
             printf '{"ok":true,"message":"smartmontools установлен"}\n'
         else
             printf '{"ok":false,"error":"Не удалось установить smartmontools через opkg"}\n'
+        fi
+        exit 0
+        ;;
+    *action=tg_get*)
+        read_tg_vars
+        print_tg_json
+        exit 0
+        ;;
+    *action=tg_save*)
+        if [ "$REQUEST_METHOD" != "POST" ]; then
+            printf '{"ok":false,"error":"Только POST-запрос"}\n'
+            exit 0
+        fi
+        read_tg_vars
+        OLD_TOKEN="$TG_TOKEN"
+        NEW_ENABLED="$TG_ENABLED"
+        NEW_NAME="$TG_NAME"
+        NEW_TOKEN=""
+        CLEAR_TOKEN="0"
+        NEW_CHAT_ID="$TG_CHAT_ID"
+        NEW_API_URL="$TG_API_URL"
+        NEW_PROXY="$TG_PROXY"
+        NEW_LEVEL="$TG_LEVEL"
+
+        CLEN="${CONTENT_LENGTH:-0}"
+        case "$CLEN" in ''|*[!0-9]*) CLEN=0 ;; esac
+        [ "$CLEN" -gt 4096 ] && CLEN=4096
+        if [ "$CLEN" -gt 0 ]; then
+            BODY=$(dd bs=1 count="$CLEN" 2>/dev/null)
+        else
+            BODY=$(cat 2>/dev/null)
+        fi
+        while IFS='=' read -r pk pv; do
+            pv=$(printf '%s' "$pv" | tr -d '\r')
+            case "$pk" in
+                enabled)     NEW_ENABLED="$pv" ;;
+                name)        NEW_NAME="$pv" ;;
+                token)       NEW_TOKEN="$pv" ;;
+                clear_token) CLEAR_TOKEN="$pv" ;;
+                chat_id)     NEW_CHAT_ID="$pv" ;;
+                api_url)     NEW_API_URL="$pv" ;;
+                proxy)       NEW_PROXY="$pv" ;;
+                level)       NEW_LEVEL="$pv" ;;
+            esac
+        done << EOF_TGBODY
+$BODY
+EOF_TGBODY
+
+        [ "$NEW_ENABLED" = "1" ] || NEW_ENABLED="0"
+        [ -z "$NEW_NAME" ] && NEW_NAME="Keenetic"
+        [ "$NEW_LEVEL" = "all" ] || NEW_LEVEL="crit"
+        if [ "$CLEAR_TOKEN" = "1" ]; then
+            FINAL_TOKEN=""
+        elif [ -n "$NEW_TOKEN" ]; then
+            FINAL_TOKEN="$NEW_TOKEN"
+        else
+            FINAL_TOKEN="$OLD_TOKEN"
+        fi
+        if [ "$NEW_ENABLED" = "1" ] && { [ -z "$FINAL_TOKEN" ] || [ -z "$NEW_CHAT_ID" ]; }; then
+            printf '{"ok":false,"error":"Укажите Bot Token и Chat ID для включения уведомлений"}\n'
+            exit 0
+        fi
+        mkdir -p /opt/etc 2>/dev/null || true
+        {
+            printf 'TG_ENABLED=%s\n' "$NEW_ENABLED"
+            printf 'TG_NAME=%s\n' "$NEW_NAME"
+            printf 'TG_TOKEN=%s\n' "$FINAL_TOKEN"
+            printf 'TG_CHAT_ID=%s\n' "$NEW_CHAT_ID"
+            printf 'TG_API_URL=%s\n' "$NEW_API_URL"
+            printf 'TG_PROXY=%s\n' "$NEW_PROXY"
+            printf 'TG_LEVEL=%s\n' "$NEW_LEVEL"
+        } > "${TG_CONF}_$$" 2>/dev/null
+        if chmod 600 "${TG_CONF}_$$" 2>/dev/null && mv -f "${TG_CONF}_$$" "$TG_CONF" 2>/dev/null; then
+            read_tg_vars
+            print_tg_json
+        else
+            printf '{"ok":false,"error":"Не удалось сохранить %s (проверьте права записи на /opt)"}\n' "$TG_CONF"
+        fi
+        exit 0
+        ;;
+    *action=tg_test*)
+        if [ "$REQUEST_METHOD" != "POST" ]; then
+            printf '{"ok":false,"error":"Только POST-запрос"}\n'
+            exit 0
+        fi
+        if ! command -v curl >/dev/null 2>&1; then
+            printf '{"ok":false,"error":"Не установлен curl (opkg install curl)"}\n'
+            exit 0
+        fi
+        read_tg_vars
+        if [ -z "$TG_TOKEN" ] || [ -z "$TG_CHAT_ID" ]; then
+            printf '{"ok":false,"error":"Сначала укажите и сохраните Bot Token и Chat ID"}\n'
+            exit 0
+        fi
+        if [ ! -x "$INIT_FILE" ]; then
+            printf '{"ok":false,"error":"Не найден скрипт %s"}\n' "$INIT_FILE"
+            exit 0
+        fi
+        TG_RES=$("$INIT_FILE" _tg_test 2>&1)
+        TG_RC=$?
+        if [ "$TG_RC" -eq 0 ]; then
+            printf '{"ok":true,"message":"Тестовое сообщение отправлено в Telegram"}\n'
+        else
+            TG_ERR=$(printf '%s' "$TG_RES" | awk '
+                match($0, /"description":"[^"]+"/) {
+                    s = substr($0, RSTART + 15, RLENGTH - 16)
+                    print s; found = 1; exit
+                }
+                END { if (!found) print "" }')
+            [ -z "$TG_ERR" ] && TG_ERR=$(printf '%s' "$TG_RES" | head -c 180)
+            [ -z "$TG_ERR" ] && TG_ERR="Не удалось подключиться к Telegram API"
+            printf '{"ok":false,"error":"%s"}\n' "$(json_esc "$TG_ERR")"
         fi
         exit 0
         ;;
@@ -184,7 +340,7 @@ fi
 rm -f /tmp/.etop_prev /tmp/.etop_env /tmp/.etop_exp /tmp/.etop_pkg_map /tmp/entware_pkg_map /tmp/.etop_ev_cnt
 
 NEW_VER=$(get_ver "${WWW_DIR}/index.html")
-printf '{"ok":true,"version":"%s","restarting":true,"message":"Обновлено с GitHub, перезапуск сервиса..."}\n' "${NEW_VER:-0.0.13}"
+printf '{"ok":true,"version":"%s","restarting":true,"message":"Обновлено с GitHub, перезапуск сервиса..."}\n' "${NEW_VER:-0.0.14}"
 
 # Безопасный отложенный перезапуск веб-сервера в отдельной сессии (без удержания stdout CGI)
 if [ -x "$INIT_FILE" ]; then

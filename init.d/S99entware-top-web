@@ -22,6 +22,7 @@ MON_STATE="/tmp/.etop_mon_state"
 MON_BOOT="/tmp/.etop_mon_boot"
 ENV_CACHE="/tmp/.etop_env"
 ERR_LOG="/tmp/entware-top-error.log"
+TG_CONF="/opt/etc/entware-top-tg.conf"
 
 is_httpd_pid() {
   p="$1"
@@ -148,6 +149,121 @@ sync_ev_cnt() {
   END { printf "%d %d %d %d\n", tot, crit, nw, nwc }' > "${EV_CNT_FILE}_$$" && mv -f "${EV_CNT_FILE}_$$" "$EV_CNT_FILE"
 }
 
+
+# --- Уведомления Telegram (0 нагрузки в норме, curl только при реальном событии) ---
+load_tg_conf() {
+  TG_ENABLED=0
+  TG_NAME="Keenetic"
+  TG_TOKEN=""
+  TG_CHAT_ID=""
+  TG_API_URL=""
+  TG_PROXY=""
+  TG_LEVEL="crit"
+  [ -r "$TG_CONF" ] || return 1
+  while IFS='=' read -r tk tv; do
+    case "$tk" in
+      TG_ENABLED) TG_ENABLED="$tv" ;;
+      TG_NAME)    [ -n "$tv" ] && TG_NAME="$tv" ;;
+      TG_TOKEN)   TG_TOKEN="$tv" ;;
+      TG_CHAT_ID) TG_CHAT_ID="$tv" ;;
+      TG_API_URL) TG_API_URL="$tv" ;;
+      TG_PROXY)   TG_PROXY="$tv" ;;
+      TG_LEVEL)   [ -n "$tv" ] && TG_LEVEL="$tv" ;;
+    esac
+  done < "$TG_CONF" 2>/dev/null
+  return 0
+}
+
+tg_event_title() {
+  case "$1" in
+    cpu_temp)   echo "Температура CPU" ;;
+    wifi_temp)  echo "Температура Wi-Fi" ;;
+    usb_temp)   echo "Температура USB (S.M.A.R.T.)" ;;
+    ram_high)   echo "Нехватка ОЗУ" ;;
+    oom)        echo "OOM-киллер (нехватка ОЗУ)" ;;
+    swap_high)  echo "Переполнение Swap" ;;
+    usb_io_err) echo "Ошибки диска USB (dmesg)" ;;
+    opt_ro)     echo "USB-накопитель в Read-Only" ;;
+    opt_full)   echo "Переполнение /opt (USB)" ;;
+    tmp_full)   echo "Переполнение /tmp (RAM)" ;;
+    la_high)    echo "Перегрузка CPU (Load Avg)" ;;
+    proc_d)     echo "Зависшие процессы (D-state)" ;;
+    nat_high)   echo "Таблица NAT / Conntrack" ;;
+    httpd_down) echo "Перезапуск веб-сервера" ;;
+    httpd_err)  echo "Ошибки веб-сервера" ;;
+    reboot)     echo "Перезагрузка роутера" ;;
+    test)       echo "Тест уведомлений" ;;
+    *)          echo "$1" ;;
+  esac
+}
+
+tg_html_esc() {
+  printf '%s' "$1" | awk '{ gsub(/&/, "\\&amp;"); gsub(/</, "\\&lt;"); gsub(/>/, "\\&gt;"); print }'
+}
+
+send_tg_now() {
+  s_lvl="$1"
+  s_code="$2"
+  s_val="$3"
+  s_extra="$4"
+  s_ts="$5"
+  s_force="$6"
+
+  load_tg_conf || return 1
+  if [ "$s_force" != "1" ]; then
+    [ "$TG_ENABLED" = "1" ] || return 0
+    if [ "$TG_LEVEL" != "all" ]; then
+      case "$s_lvl" in
+        crit|ok) ;;
+        *) return 0 ;;
+      esac
+    fi
+  fi
+  [ -n "$TG_TOKEN" ] && [ -n "$TG_CHAT_ID" ] || return 1
+  command -v curl >/dev/null 2>&1 || return 1
+
+  case "$s_lvl" in
+    crit) s_ico="🔴"; s_lbl="Критично" ;;
+    warn) s_ico="🟡"; s_lbl="Внимание" ;;
+    ok)   s_ico="🟢"; s_lbl="Норма" ;;
+    *)    s_ico="ℹ️"; s_lbl="Инфо" ;;
+  esac
+
+  s_title=$(tg_event_title "$s_code")
+  e_name=$(tg_html_esc "$TG_NAME")
+  e_title=$(tg_html_esc "$s_title")
+  e_val=$(tg_html_esc "$s_val")
+  e_extra=$(tg_html_esc "$s_extra")
+  e_ts=$(tg_html_esc "$s_ts")
+
+  s_msg="${s_ico} <b>${e_name} — ${s_lbl}</b>
+<b>${e_title}:</b> <code>${e_val}</code>"
+  [ -n "$e_extra" ] && s_msg="${s_msg}
+${e_extra}"
+  s_msg="${s_msg}
+🕒 <code>${e_ts}</code>"
+
+  s_base="${TG_API_URL:-https://api.telegram.org}"
+  s_base="${s_base%/}"
+  s_url="${s_base}/bot${TG_TOKEN}/sendMessage"
+
+  if [ -n "$TG_PROXY" ]; then
+    curl -sS --connect-timeout 5 --max-time 8 -x "$TG_PROXY" \
+      -d "chat_id=${TG_CHAT_ID}" \
+      -d "parse_mode=HTML" \
+      -d "disable_web_page_preview=true" \
+      --data-urlencode "text=${s_msg}" \
+      "$s_url" 2>&1
+  else
+    curl -sS --connect-timeout 5 --max-time 8 \
+      -d "chat_id=${TG_CHAT_ID}" \
+      -d "parse_mode=HTML" \
+      -d "disable_web_page_preview=true" \
+      --data-urlencode "text=${s_msg}" \
+      "$s_url" 2>&1
+  fi
+}
+
 log_event() {
   lvl="$1"
   code="$2"
@@ -177,6 +293,7 @@ log_event() {
     fi
   fi
   sync_ev_cnt
+  [ -r "$TG_CONF" ] && send_tg_now "$lvl" "$code" "$val" "$extra" "$ts" "0" >/dev/null 2>&1 &
 }
 
 init_env_vars() {
@@ -604,6 +721,16 @@ EOF_MS
 case "$1" in
   _monitor)
     run_monitor
+    ;;
+  _tg_test)
+    ts_now=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo 'now')
+    res=$(send_tg_now "info" "test" "OK" "Тестовое сообщение от Keenetic Monitor" "$ts_now" "1")
+    printf '%s
+' "$res"
+    case "$res" in
+      *'"ok":true'*) exit 0 ;;
+      *) exit 1 ;;
+    esac
     ;;
   start)
     if start_httpd; then
